@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Tipuri de Conținut{% endblock %}
+{% block page_title %}<i class="bi bi-tags me-2 text-primary"></i>Tipuri de Conținut{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <p class="text-muted mb-0">Definește tipurile de documente și câmpurile lor de metadate.</p>
+  {% if session.role == 'admin' %}
+  <a href="{{ url_for('ecm_new_content_type') }}" class="btn btn-primary rounded-pill">
+    <i class="bi bi-plus-lg me-1"></i>Tip Nou
+  </a>
+  {% endif %}
+</div>
+
+{% if cts %}
+<div class="row g-3">
+  {% for ct in cts %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div style="width:48px;height:48px;border-radius:12px;background:{{ ct.color }}20;color:{{ ct.color }};display:flex;align-items:center;justify-content:center;font-size:1.4rem">
+            <i class="bi {{ ct.icon }}"></i>
+          </div>
+          <div>
+            <div class="fw-bold">{{ ct.name }}</div>
+            <div class="text-muted small">{{ ct.field_count }} câmpuri metadate</div>
+          </div>
+        </div>
+        <p class="text-muted small mb-3">{{ ct.description or '—' }}</p>
+        <span class="badge {{ 'bg-success' if ct.is_active else 'bg-secondary' }} rounded-pill" style="font-size:.65rem">
+          {{ 'Activ' if ct.is_active else 'Inactiv' }}
+        </span>
+      </div>
+      {% if session.role == 'admin' %}
+      <div class="card-footer bg-white border-0 px-4 pb-3">
+        <a href="{{ url_for('ecm_edit_content_type', ct_id=ct.id) }}"
+           class="btn btn-outline-primary btn-sm rounded-pill w-100">
+          <i class="bi bi-pencil me-1"></i>Editează Câmpuri
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-tags text-muted" style="font-size:3rem;opacity:.25"></i>
+    <h5 class="mt-3 text-muted">Niciun tip de conținut</h5>
+    {% if session.role == 'admin' %}
+    <a href="{{ url_for('ecm_new_content_type') }}" class="btn btn-primary mt-2">
+      <i class="bi bi-plus-lg me-1"></i>Creează primul tip
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

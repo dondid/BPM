@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+{% block title %}Factură {{ invoice.invoice_number }}{% endblock %}
+{% block page_title %}<i class="bi bi-receipt me-2 text-primary"></i>Factură {{ invoice.invoice_number }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .approval-step {
+    border-left: 3px solid #e2e8f0; padding: .75rem 1rem 1rem 1rem;
+    margin-bottom: .75rem; border-radius: 0 8px 8px 0;
+    background: #fff; position: relative;
+  }
+  .approval-step.done   { border-left-color: #22c55e; }
+  .approval-step.active { border-left-color: #4f46e5; background: #f5f3ff; }
+  .approval-step.ret    { border-left-color: #f59e0b; background: #fffbeb; }
+  .approval-step.rej    { border-left-color: #ef4444; background: #fef2f2; }
+
+  .lv-circle {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem; font-weight: 700; flex-shrink: 0;
+  }
+  .meta-row td:first-child { color: #64748b; width: 40%; font-size: .82rem; }
+  .meta-row td:last-child  { font-size: .82rem; font-weight: 600; }
+  .history-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set s_color, s_label = inv_eng.invoice_status_badge(invoice.status) %}
+
+<!-- ── Header bar ─────────────────────────────────────────────────── -->
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+  <div class="card-body p-4">
+    <div class="row align-items-start">
+      <div class="col-md-7">
+        <div class="d-flex gap-2 flex-wrap mb-2">
+          <span class="badge bg-{{ s_color }} rounded-pill fs-6">{{ s_label }}</span>
+          <span class="badge bg-light text-secondary rounded-pill">{{ invoice.category }}</span>
+          {% set t_color, t_msg = threshold_info %}
+          <span class="badge bg-{{ t_color }} bg-opacity-15 text-{{ t_color }} rounded-pill" style="font-size:.7rem">
+            <i class="bi bi-funnel me-1"></i>{{ t_msg }}
+          </span>
+        </div>
+        <h5 class="fw-bold mb-1">{{ invoice.vendor_name }}</h5>
+        <div class="text-muted small">
+          <i class="bi bi-upc-scan me-1"></i>{{ invoice.invoice_number }}
+          &nbsp;·&nbsp;
+          <i class="bi bi-calendar3 me-1"></i>{{ invoice.invoice_date }}
+          {% if invoice.due_date %}
+          &nbsp;·&nbsp;<i class="bi bi-calendar-x me-1"></i>Scadent: <strong>{{ invoice.due_date }}</strong>
+          {% endif %}
+        </div>
+        {% if invoice.vendor_cui %}
+        <div class="text-muted small mt-1">CUI: {{ invoice.vendor_cui }}
+          {% if invoice.vendor_iban %}&nbsp;·&nbsp;IBAN: {{ invoice.vendor_iban }}{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="col-md-5 mt-3 mt-md-0">
+        <table class="table table-sm table-borderless mb-0">
+          <tr><td class="text-muted small">Valoare netă:</td>
+              <td class="text-end fw-semibold">{{ "{:,.2f}".format(invoice.amount) }} {{ invoice.currency }}</td></tr>
+          <tr><td class="text-muted small">TVA ({{ invoice.vat_rate|int }}%):</td>
+              <td class="text-end text-muted small">{{ "{:,.2f}".format(invoice.vat_amount) }}</td></tr>
+          <tr class="table-primary">
+            <td class="fw-bold">Total:</td>
+            <td class="text-end fw-bold fs-5">{{ "{:,.2f}".format(invoice.total_amount) }} {{ invoice.currency }}</td>
+          </tr>
+        </table>
+        {% if invoice.cost_center %}
+        <div class="text-muted small mt-1"><i class="bi bi-diagram-3 me-1"></i>Centru cost: {{ invoice.cost_center }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if invoice.rejection_reason %}
+    <div class="alert alert-{{ 'warning' if invoice.status=='returned' else 'danger' }} rounded-3 mt-3 mb-0">
+      <i class="bi bi-{{ 'arrow-return-left' if invoice.status=='returned' else 'x-circle' }} me-2"></i>
+      <strong>{{ 'Motiv returnare:' if invoice.status=='returned' else 'Motiv respingere:' }}</strong>
+      {{ invoice.rejection_reason }}
+    </div>
+    {% endif %}
+
+    <!-- Action bar -->
+    <div class="d-flex gap-2 mt-3 flex-wrap">
+      {% if invoice.filename %}
+      <a href="{{ url_for('download_invoice_file', invoice_id=invoice.id) }}"
+         class="btn btn-outline-primary btn-sm rounded-pill">
+        <i class="bi bi-download me-1"></i>Descarcă Fișier
+      </a>
+      {% endif %}
+      {% if invoice.status in ['draft','returned'] and (invoice.submitted_by == session.user_id or session.role=='admin') %}
+      <a href="{{ url_for('edit_invoice', invoice_id=invoice.id) }}"
+         class="btn btn-outline-secondary btn-sm rounded-pill">
+        <i class="bi bi-pencil me-1"></i>Editează
+      </a>
+      <form method="POST" action="{{ url_for('submit_invoice', invoice_id=invoice.id) }}"
+            onsubmit="return confirm('Trimiți factura spre aprobare?')">
+        <button type="submit" class="btn btn-success btn-sm rounded-pill">
+          <i class="bi bi-send me-1"></i>Trimite spre Aprobare
+        </button>
+      </form>
+      {% endif %}
+      {% if invoice.status in ['draft','rejected'] and (invoice.submitted_by == session.user_id or session.role=='admin') %}
+      <form method="POST" action="{{ url_for('delete_invoice', invoice_id=invoice.id) }}"
+            onsubmit="return confirm('Ștergi definitiv factura?')">
+        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill">
+          <i class="bi bi-trash me-1"></i>Șterge
+        </button>
+      </form>
+      {% endif %}
+      <a href="{{ url_for('invoices') }}" class="btn btn-outline-secondary btn-sm rounded-pill ms-auto">
+        <i class="bi bi-arrow-left me-1"></i>Înapoi
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- ── LEFT: Approval chain + Action panel ─── -->
+  <div class="col-lg-5">
+
+    <!-- Action panel for current approver -->
+    {% if user_approval %}
+    <div class="card border-0 shadow rounded-4 mb-4" style="border:2px solid #4f46e5 !important">
+      <div class="card-header px-4 pt-4 pb-0 border-0"
+           style="background:linear-gradient(135deg,#1e1b4b,#4f46e5);border-radius:1rem 1rem 0 0">
+        <h6 class="text-white fw-bold pb-3 mb-0">
+          <i class="bi bi-lightning-charge me-2"></i>Acțiunea Ta — Nivel {{ user_approval.level }}: {{ user_approval.level_name }}
+        </h6>
+      </div>
+      <div class="card-body p-4">
+        <p class="small text-muted mb-3">
+          Analizează factura și alege una dintre acțiunile de mai jos.
+          Note sunt <strong>obligatorii</strong> la respingere și returnare.
+        </p>
+        <form method="POST" action="{{ url_for('invoice_action', invoice_id=invoice.id) }}" id="actionForm">
+          <input type="hidden" name="approval_id" value="{{ user_approval.id }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Note / Observații</label>
+            <textarea name="notes" class="form-control" rows="3" id="actionNotes"
+                      placeholder="Adaugă comentarii, observații sau motivul deciziei tale..."></textarea>
+          </div>
+          <div class="row g-2">
+            <!-- APPROVE -->
+            <div class="col-12">
+              <button type="submit" name="action" value="approve"
+                      class="btn btn-success w-100 py-2 rounded-3"
+                      onclick="return confirm('Confirmi APROBAREA facturii la acest nivel?')">
+                <i class="bi bi-hand-thumbs-up-fill me-2"></i>
+                Aprobă — Nivel {{ user_approval.level_name }}
+              </button>
+            </div>
+            <!-- RETURN for correction -->
+            <div class="col-6">
+              <button type="submit" name="action" value="return"
+                      class="btn btn-warning w-100 rounded-3"
+                      onclick="return checkNotes() && confirm('Returnezi factura pentru corecție?\nLanțul de aprobare va fi resetat complet.')">
+                <i class="bi bi-arrow-return-left me-1"></i>Returnează
+              </button>
+            </div>
+            <!-- REJECT definitive -->
+            <div class="col-6">
+              <button type="submit" name="action" value="reject"
+                      class="btn btn-outline-danger w-100 rounded-3"
+                      onclick="return checkNotes() && confirm('⚠️ RESPINGI definitiv factura?\nAceastă acțiune NU poate fi anulată.')">
+                <i class="bi bi-x-circle me-1"></i>Respinge
+              </button>
+            </div>
+          </div>
+        </form>
+        <div class="mt-3 p-2 bg-light rounded-3" style="font-size:.72rem;color:#64748b">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Returnare</strong> = trimite înapoi la inițiator pentru corecție (poate fi resubmisă).
+          <strong>Respingere</strong> = decizie finală, nu poate fi reluată.
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Approval chain -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-diagram-2 me-2 text-primary"></i>Lanț de Aprobare</h6>
+      </div>
+      <div class="card-body p-4">
+        {% if chain %}
+          {% for lv in chain %}
+          {% set is_active = lv.level == invoice.current_level and invoice.status == 'in_review' %}
+          <div class="approval-step {{ 'done' if lv.status=='approved' else 'active' if is_active else 'ret' if lv.status=='returned' else 'rej' if lv.status=='rejected' else '' }}">
+            <div class="d-flex align-items-start gap-3">
+              <div class="lv-circle
+                {% if lv.status=='approved' %}bg-success text-white
+                {% elif is_active %}bg-primary text-white
+                {% elif lv.status=='returned' %}bg-warning text-dark
+                {% elif lv.status=='rejected' %}bg-danger text-white
+                {% else %}bg-light text-muted{% endif %}">
+                {% if lv.status=='approved' %}<i class="bi bi-check"></i>
+                {% elif lv.status=='returned' %}<i class="bi bi-arrow-return-left"></i>
+                {% elif lv.status=='rejected' %}<i class="bi bi-x"></i>
+                {% else %}{{ lv.level }}{% endif %}
+              </div>
+              <div class="flex-grow-1">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="small fw-semibold">{{ lv.level_name }}</span>
+                  {% if is_active %}
+                    <span class="badge bg-primary" style="font-size:.6rem">ÎN CURS</span>
+                  {% elif lv.status=='approved' %}
+                    <span class="badge bg-success" style="font-size:.6rem">APROBAT</span>
+                  {% elif lv.status=='returned' %}
+                    <span class="badge bg-warning text-dark" style="font-size:.6rem">RETURNAT</span>
+                  {% elif lv.status=='rejected' %}
+                    <span class="badge bg-danger" style="font-size:.6rem">RESPINS</span>
+                  {% else %}
+                    <span class="badge bg-light text-muted" style="font-size:.6rem">ÎN AȘTEPTARE</span>
+                  {% endif %}
+                </div>
+                <div class="text-muted" style="font-size:.73rem">
+                  <i class="bi bi-person me-1"></i>
+                  {% if lv.approver_name %}{{ lv.approver_name }}
+                  {% else %}Orice {{ lv.role_required }}{% endif %}
+                  {% if lv.action_date %}
+                  &nbsp;·&nbsp;<i class="bi bi-clock me-1"></i>{{ lv.action_date[:16] }}
+                  {% endif %}
+                </div>
+                {% if lv.notes %}
+                <div class="small mt-1 p-2 rounded-2 fst-italic"
+                     style="background:rgba(0,0,0,.04)">
+                  "{{ lv.notes }}"
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-center text-muted py-4">
+            <i class="bi bi-diagram-2 opacity-25 fs-2"></i>
+            <p class="small mt-2">Lanțul de aprobare se generează la trimitere.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: Details + Description + History ─── -->
+  <div class="col-lg-7">
+
+    <!-- Invoice details -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-file-text me-2 text-primary"></i>Detalii Factură</h6>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-0">
+          <div class="col-md-6 pe-md-3">
+            <table class="table table-borderless meta-row mb-0">
+              <tr><td>Număr factură</td><td>{{ invoice.invoice_number }}</td></tr>
+              <tr><td>Dată emitere</td><td>{{ invoice.invoice_date }}</td></tr>
+              <tr><td>Dată scadență</td><td>{{ invoice.due_date or '—' }}</td></tr>
+              <tr><td>Furnizor</td><td>{{ invoice.vendor_name }}</td></tr>
+              <tr><td>CUI / CIF</td><td>{{ invoice.vendor_cui or '—' }}</td></tr>
+              <tr><td>IBAN</td><td>{{ invoice.vendor_iban or '—' }}</td></tr>
+            </table>
+          </div>
+          <div class="col-md-6 ps-md-3 border-start">
+            <table class="table table-borderless meta-row mb-0">
+              <tr><td>Categorie</td><td>{{ invoice.category }}</td></tr>
+              <tr><td>Centru cost</td><td>{{ invoice.cost_center or '—' }}</td></tr>
+              <tr><td>Monedă</td><td>{{ invoice.currency }}</td></tr>
+              <tr><td>Valoare netă</td><td>{{ "{:,.2f}".format(invoice.amount) }}</td></tr>
+              <tr><td>TVA ({{ invoice.vat_rate|int }}%)</td><td>{{ "{:,.2f}".format(invoice.vat_amount) }}</td></tr>
+              <tr class="fw-bold"><td>Total</td><td class="text-primary">{{ "{:,.2f}".format(invoice.total_amount) }} {{ invoice.currency }}</td></tr>
+            </table>
+          </div>
+        </div>
+
+        {% if invoice.description %}
+        <div class="mt-3 p-3 bg-light rounded-3">
+          <div class="small text-muted fw-semibold mb-1"><i class="bi bi-card-text me-1"></i>Descriere:</div>
+          <div class="small">{{ invoice.description }}</div>
+        </div>
+        {% endif %}
+
+        {% if invoice.internal_notes and (session.role in ['admin','manager'] or invoice.submitted_by == session.user_id) %}
+        <div class="mt-2 p-3 rounded-3" style="background:#fffbeb;border:1px solid #fde68a">
+          <div class="small text-warning fw-semibold mb-1"><i class="bi bi-lock me-1"></i>Note Interne:</div>
+          <div class="small">{{ invoice.internal_notes }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Attached file -->
+        {% if invoice.filename %}
+        <div class="mt-3 d-flex align-items-center gap-3 p-3 bg-light rounded-3">
+          <i class="bi bi-file-earmark-arrow-down text-primary fs-4"></i>
+          <div class="flex-grow-1">
+            <div class="small fw-semibold">{{ invoice.filename }}</div>
+            <div class="text-muted" style="font-size:.72rem">
+              {{ "%.1f"|format(invoice.file_size/1024) }} KB · {{ invoice.file_type }}
+            </div>
+          </div>
+          <a href="{{ url_for('download_invoice_file', invoice_id=invoice.id) }}"
+             class="btn btn-sm btn-primary rounded-pill">
+            <i class="bi bi-download me-1"></i>Descarcă
+          </a>
+        </div>
+        {% else %}
+        <div class="alert alert-warning mt-3 mb-0 rounded-3 small">
+          <i class="bi bi-paperclip me-2"></i>Niciun fișier atașat. Adaugă fișierul înainte de trimitere.
+        </div>
+        {% endif %}
+
+        <div class="mt-3 text-muted" style="font-size:.72rem">
+          <i class="bi bi-person me-1"></i>Creat de {{ invoice.submitter_name }}
+          &nbsp;·&nbsp;
+          <i class="bi bi-calendar3 me-1"></i>{{ invoice.created_at[:16] }}
+          {% if invoice.finalized_at %}
+          &nbsp;·&nbsp;
+          <i class="bi bi-check-circle me-1 text-success"></i>Finalizat: {{ invoice.finalized_at[:16] }}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- History timeline -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>Istoricul Facturii</h6>
+      </div>
+      <div class="card-body p-4">
+        {% if history %}
+        <div class="position-relative ps-3" style="border-left:2px solid #e2e8f0">
+          {% for h in history %}
+          <div class="d-flex align-items-start gap-3 mb-3">
+            <div class="history-dot mt-1 position-absolute start-0 translate-middle-x
+              {% if 'Aprobat' in h.action %}bg-success
+              {% elif 'Respins' in h.action %}bg-danger
+              {% elif 'Returnat' in h.action %}bg-warning
+              {% elif 'Creat' in h.action or 'Trimis' in h.action %}bg-primary
+              {% else %}bg-secondary{% endif %}"
+              style="left:0px"></div>
+            <div class="flex-grow-1">
+              <div class="d-flex justify-content-between align-items-start">
+                <span class="small fw-semibold">{{ h.action }}</span>
+                <span class="text-muted flex-shrink-0 ms-2" style="font-size:.7rem">{{ h.timestamp[:16] }}</span>
+              </div>
+              <div class="text-muted" style="font-size:.73rem">
+                <i class="bi bi-person me-1"></i>{{ h.full_name or h.username }}
+              </div>
+              {% if h.details %}
+              <div class="small text-muted fst-italic mt-1">{{ h.details }}</div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small text-center py-3">Nicio activitate înregistrată.</p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function checkNotes() {
+  const n = document.getElementById('actionNotes').value.trim();
+  if (!n) { alert('Te rugăm să adaugi o notă/motiv pentru această acțiune.'); return false; }
+  return true;
+}
+</script>
+{% endblock %}

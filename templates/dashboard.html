@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}<i class="bi bi-speedometer2 me-2 text-primary"></i>Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+  {% set kpis = [
+    ('Procese Active', stats.total_processes, 'bi-diagram-3', 'bg-primary bg-opacity-10 text-primary'),
+    ('Instanțe în Curs', stats.running_instances, 'bi-play-circle', 'bg-info bg-opacity-10 text-info'),
+    ('Instanțe Finalizate', stats.completed_instances, 'bi-check-circle', 'bg-success bg-opacity-10 text-success'),
+    ('Sarcini în Așteptare', stats.pending_tasks, 'bi-hourglass-split', 'bg-warning bg-opacity-10 text-warning'),
+  ] %}
+  {% for label, value, icon, cls in kpis %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card h-100">
+      <div class="card-body d-flex align-items-center gap-3 p-4">
+        <div class="icon-box {{ cls }}"><i class="bi {{ icon }}"></i></div>
+        <div>
+          <div class="h3 fw-bold mb-0">{{ value }}</div>
+          <div class="text-muted small">{{ label }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Invoice KPI row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card h-100 border-0 shadow-sm">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box" style="background:#ede9fe;color:#4f46e5"><i class="bi bi-receipt"></i></div>
+        <div>
+          <div class="h3 fw-bold mb-0">{{ inv_stats.total }}</div>
+          <div class="text-muted small">Total Facturi</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card h-100 border-0 shadow-sm">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box" style="background:#e0f2fe;color:#0891b2"><i class="bi bi-hourglass-split"></i></div>
+        <div>
+          <div class="h3 fw-bold mb-0">{{ inv_stats.pending }}</div>
+          <div class="text-muted small">Facturi În Aprobare</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card h-100 border-0 shadow-sm">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box" style="background:#dcfce7;color:#16a34a"><i class="bi bi-cash-stack"></i></div>
+        <div>
+          <div class="fw-bold mb-0" style="font-size:1.1rem">{{ "{:,.0f}".format(inv_stats.total_value) }}</div>
+          <div class="text-muted small">RON Aprobat</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card stat-card h-100 border-0 shadow-sm">
+      <div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="icon-box" style="background:#fef9c3;color:#ca8a04"><i class="bi bi-clock-history"></i></div>
+        <div>
+          <div class="fw-bold mb-0" style="font-size:1.1rem">{{ "{:,.0f}".format(inv_stats.pending_value) }}</div>
+          <div class="text-muted small">RON Pendinte</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Alert overdue -->
+{% if overdue_count > 0 %}
+<div class="alert alert-danger d-flex align-items-center gap-2 rounded-3 shadow-sm mb-4">
+  <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+  <div>
+    <strong>Atenție!</strong> Ai <strong>{{ overdue_count }}</strong> sarcin{{ 'ă' if overdue_count==1 else 'i' }} cu termenul depășit.
+    <a href="{{ url_for('my_tasks') }}" class="alert-link ms-1">Vezi sarcinile →</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- Awaiting invoice approvals alert -->
+{% if awaiting_invoices %}
+<div class="alert alert-primary d-flex align-items-start gap-3 rounded-3 shadow-sm mb-4">
+  <i class="bi bi-receipt fs-4 mt-1"></i>
+  <div class="flex-grow-1">
+    <strong>Facturi ce necesită aprobarea ta ({{ awaiting_invoices|length }}):</strong>
+    <div class="d-flex gap-2 mt-2 flex-wrap">
+      {% for inv in awaiting_invoices %}
+      <a href="{{ url_for('invoice_detail', invoice_id=inv.id) }}"
+         class="btn btn-sm btn-light border rounded-pill">
+        <i class="bi bi-receipt me-1"></i>{{ inv.invoice_number }} &mdash; {{ inv.vendor_name }}
+        <span class="badge bg-primary ms-1">{{ "{:,.0f}".format(inv.total_amount) }} {{ inv.currency }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- My pending tasks -->
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-header bg-white border-bottom-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>Sarcinile Mele Curente</h6>
+        <a href="{{ url_for('my_tasks') }}" class="btn btn-sm btn-outline-primary rounded-pill">Toate →</a>
+      </div>
+      <div class="card-body px-4">
+        {% if my_tasks %}
+          {% for task in my_tasks[:6] %}
+          <a href="{{ url_for('task_detail', task_id=task.id) }}" class="text-decoration-none">
+            <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+              {% set p_color, p_label = eng.get_priority_badge(task.instance_priority) %}
+              <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                   style="width:36px;height:36px;background:var(--bs-{{ p_color }}-bg-subtle,#f8f9fa)">
+                <i class="bi bi-clipboard-check text-{{ p_color }}"></i>
+              </div>
+              <div class="flex-grow-1 min-w-0">
+                <div class="small fw-semibold text-dark text-truncate">{{ task.step_name }}</div>
+                <div class="text-muted" style="font-size:.75rem">{{ task.instance_title }}</div>
+              </div>
+              <div class="text-end flex-shrink-0">
+                {% if task.due_date and task.due_date < now.strftime('%Y-%m-%d %H:%M:%S') %}
+                  <span class="badge bg-danger rounded-pill" style="font-size:.65rem">Depășit</span>
+                {% else %}
+                  <span class="badge bg-{{ p_color }} bg-opacity-10 text-{{ p_color }} rounded-pill" style="font-size:.65rem">{{ p_label }}</span>
+                {% endif %}
+              </div>
+            </div>
+          </a>
+          {% endfor %}
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-1 d-block mb-2 opacity-25"></i>
+            <p class="small">Nu ai sarcini în așteptare.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent instances -->
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-header bg-white border-bottom-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-activity text-primary me-2"></i>Activitate Recentă</h6>
+        <a href="{{ url_for('instances') }}" class="btn btn-sm btn-outline-primary rounded-pill">Toate →</a>
+      </div>
+      <div class="card-body px-4">
+        {% if recent_instances %}
+          {% for inst in recent_instances %}
+          {% set s_color, s_label = eng.get_status_badge(inst.status) %}
+          {% set p_color, p_label = eng.get_priority_badge(inst.priority) %}
+          <a href="{{ url_for('view_instance', instance_id=inst.id) }}" class="text-decoration-none">
+            <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+              <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                   style="width:36px;height:36px;background:#f5f3ff">
+                <i class="bi bi-play-circle text-primary"></i>
+              </div>
+              <div class="flex-grow-1 min-w-0">
+                <div class="small fw-semibold text-dark text-truncate">{{ inst.title }}</div>
+                <div class="text-muted" style="font-size:.75rem">
+                  {{ inst.process_name }} · {{ inst.starter_name }}
+                </div>
+              </div>
+              <span class="badge bg-{{ s_color }} rounded-pill" style="font-size:.65rem">{{ s_label }}</span>
+            </div>
+          </a>
+          {% endfor %}
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-collection fs-1 d-block mb-2 opacity-25"></i>
+            <p class="small">Nicio instanță activă.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- My recent invoices -->
+<div class="card border-0 shadow-sm rounded-4 mt-4">
+  <div class="card-header bg-white border-bottom-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-primary me-2"></i>Facturile Mele Recente</h6>
+    <a href="{{ url_for('invoices', mine=1) }}" class="btn btn-sm btn-outline-primary rounded-pill">Toate →</a>
+  </div>
+  <div class="card-body px-4 pb-2">
+    {% if my_invoices %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0 align-middle">
+        <thead><tr>
+          <th>Nr. Factură</th><th>Furnizor</th><th>Total</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for inv in my_invoices %}
+        {% set sc, sl = inv_eng.invoice_status_badge(inv.status) %}
+        <tr>
+          <td class="small fw-semibold">{{ inv.invoice_number }}</td>
+          <td class="small text-muted">{{ inv.vendor_name }}</td>
+          <td class="small fw-bold">{{ "{:,.2f}".format(inv.total_amount) }} {{ inv.currency }}</td>
+          <td><span class="badge bg-{{ sc }} rounded-pill" style="font-size:.65rem">{{ sl }}</span></td>
+          <td><a href="{{ url_for('invoice_detail', invoice_id=inv.id) }}" class="btn btn-xs btn-outline-primary rounded-pill" style="font-size:.72rem;padding:.2rem .55rem">Deschide</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted small text-center py-3">Nicio factură creată de tine.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Quick actions -->
+<div class="card border-0 shadow-sm rounded-4 mt-4">
+  <div class="card-body p-4">
+    <h6 class="fw-bold mb-3">Acțiuni Rapide</h6>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('processes') }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-diagram-3 me-1"></i>Catalog Procese
+      </a>
+      <a href="{{ url_for('instances') }}" class="btn btn-outline-info btn-sm">
+        <i class="bi bi-play-circle me-1"></i>Instanțe Active
+      </a>
+      <a href="{{ url_for('my_tasks') }}" class="btn btn-outline-warning btn-sm">
+        <i class="bi bi-check2-square me-1"></i>Sarcinile Mele
+      </a>
+      <a href="{{ url_for('invoices') }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-receipt me-1"></i>Facturi
+      </a>
+      <a href="{{ url_for('new_invoice') }}" class="btn btn-success btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>Factură Nouă
+      </a>
+      {% if session.role in ['admin','manager'] %}
+      <a href="{{ url_for('new_process') }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>Proces Nou
+      </a>
+      <a href="{{ url_for('reports') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-bar-chart me-1"></i>Rapoarte
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

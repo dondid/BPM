@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editare Tip' if ct else 'Tip Conținut Nou' }}{% endblock %}
+{% block page_title %}
+  <i class="bi bi-tags me-2 text-primary"></i>
+  {{ 'Editare: ' + ct.name if ct else 'Tip de Conținut Nou' }}
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Type info form -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-info-circle me-2 text-primary"></i>Informații Tip</h6>
+      </div>
+      <div class="card-body p-4">
+        <form method="POST">
+          <input type="hidden" name="action" value="update">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Denumire *</label>
+            <input name="name" type="text" class="form-control" required
+                   value="{{ ct.name if ct else '' }}"
+                   placeholder="ex: Contract, Factură, Raport">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Descriere</label>
+            <textarea name="description" class="form-control" rows="2"
+                      placeholder="Descrierea tipului de conținut...">{{ ct.description if ct else '' }}</textarea>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-8">
+              <label class="form-label small fw-semibold">Iconiță Bootstrap</label>
+              <div class="input-group">
+                <span class="input-group-text" id="iconPreview">
+                  <i class="bi {{ ct.icon if ct else 'bi-file-earmark' }}" id="iconPreviewIcon"></i>
+                </span>
+                <input name="icon" type="text" class="form-control" id="iconInput"
+                       value="{{ ct.icon if ct else 'bi-file-earmark' }}"
+                       placeholder="bi-file-earmark"
+                       oninput="document.getElementById('iconPreviewIcon').className='bi '+this.value">
+              </div>
+              <div class="form-text">
+                <a href="https://icons.getbootstrap.com" target="_blank">Vezi toate icoanele →</a>
+              </div>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold">Culoare</label>
+              <input name="color" type="color" class="form-control form-control-color w-100"
+                     value="{{ ct.color if ct else '#6c757d' }}">
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+              <i class="bi bi-save me-1"></i>{{ 'Salvează' if ct else 'Creează' }}
+            </button>
+            <a href="{{ url_for('ecm_content_types') }}" class="btn btn-outline-secondary">Înapoi</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fields designer -->
+  {% if ct %}
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-list-ul me-2 text-primary"></i>Câmpuri Metadate ({{ fields|length }})</h6>
+      </div>
+      <div class="card-body p-4">
+
+        <!-- Existing fields -->
+        {% if fields %}
+        <div class="mb-4">
+          {% for f in fields %}
+          <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+            <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width:32px;height:32px;background:#f1f5f9;color:#64748b;font-size:.75rem;font-weight:700">
+              {{ loop.index }}
+            </div>
+            <div class="flex-grow-1">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="small fw-semibold">{{ f.field_label }}</span>
+                <span class="badge bg-light text-secondary rounded-pill" style="font-size:.65rem">{{ f.field_type }}</span>
+                {% if f.is_required %}
+                <span class="badge bg-danger bg-opacity-15 text-danger rounded-pill" style="font-size:.65rem">Obligatoriu</span>
+                {% endif %}
+              </div>
+              <div class="text-muted" style="font-size:.72rem">
+                Cheie: <code>{{ f.field_name }}</code>
+                {% if f.field_options %} · Opțiuni: {{ f.field_options[:40] }}{% endif %}
+              </div>
+            </div>
+            <form method="POST" onsubmit="return confirm('Ștergi câmpul?')">
+              <input type="hidden" name="action" value="delete_field">
+              <input type="hidden" name="field_id" value="{{ f.id }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-3 mb-4">
+          <i class="bi bi-list-ul opacity-25 fs-2"></i>
+          <p class="small mt-2">Niciun câmp definit. Adaugă primul câmp de metadate.</p>
+        </div>
+        {% endif %}
+
+        <!-- Add field form -->
+        <div class="border rounded-3 p-3 bg-light">
+          <h6 class="small fw-bold mb-3">
+            <i class="bi bi-plus-circle text-success me-2"></i>Adaugă Câmp Nou
+          </h6>
+          <form method="POST">
+            <input type="hidden" name="action" value="add_field">
+            <div class="row g-2">
+              <div class="col-md-5">
+                <input name="field_label" type="text" class="form-control form-control-sm"
+                       placeholder="Etichetă afișată *" required>
+              </div>
+              <div class="col-md-4">
+                <input name="field_name" type="text" class="form-control form-control-sm"
+                       placeholder="cheie_interna *" required
+                       pattern="[a-z0-9_]+"
+                       title="Doar litere mici, cifre și underscore">
+              </div>
+              <div class="col-md-3">
+                <select name="field_type" class="form-select form-select-sm" id="ftSelect" onchange="toggleOptions(this.value)">
+                  <option value="text">Text</option>
+                  <option value="number">Număr</option>
+                  <option value="date">Dată</option>
+                  <option value="select">Listă</option>
+                  <option value="textarea">Text lung</option>
+                  <option value="email">Email</option>
+                </select>
+              </div>
+              <div class="col-12" id="optionsRow" style="display:none">
+                <input name="field_options" type="text" class="form-control form-control-sm"
+                       placeholder="Opțiune1,Opțiune2,Opțiune3 (separate prin virgulă)">
+              </div>
+              <div class="col-md-4">
+                <div class="form-check mt-1">
+                  <input type="checkbox" name="is_required" class="form-check-input" id="reqCheck">
+                  <label for="reqCheck" class="form-check-label small">Obligatoriu</label>
+                </div>
+              </div>
+              <div class="col-md-8 text-end">
+                <button type="submit" class="btn btn-success btn-sm rounded-pill">
+                  <i class="bi bi-plus-lg me-1"></i>Adaugă Câmpul
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleOptions(val) {
+  document.getElementById('optionsRow').style.display = val === 'select' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

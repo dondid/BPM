@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editare Spațiu' if space else 'Spațiu Nou' }}{% endblock %}
+{% block page_title %}
+  <i class="bi bi-folder-plus me-2 text-primary"></i>
+  {{ 'Editare Spațiu' if space else 'Spațiu Nou' }}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-4">
+        {% if parent %}
+        <div class="d-flex align-items-center gap-2 mb-4 p-3 bg-light rounded-3">
+          <i class="bi {{ parent.icon }}" style="color:{{ parent.color }};font-size:1.2rem"></i>
+          <div>
+            <div class="small text-muted">Spațiu părinte</div>
+            <div class="fw-semibold">{{ parent.name }}</div>
+          </div>
+        </div>
+        {% endif %}
+
+        <form method="POST">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Denumire Spațiu *</label>
+            <input name="name" type="text" class="form-control" required
+                   value="{{ space.name if space else '' }}"
+                   placeholder="ex: Contracte Clienți 2024">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Descriere</label>
+            <textarea name="description" class="form-control" rows="2"
+                      placeholder="Scurtă descriere a conținutului spațiului...">{{ space.description if space else '' }}</textarea>
+          </div>
+
+          {% if not space and not parent %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Spațiu Părinte (opțional)</label>
+            <select name="parent_id" class="form-select">
+              <option value="">— Spațiu rădăcină —</option>
+              {% for sp in all_spaces %}
+              <option value="{{ sp.id }}">{{ sp.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% elif parent %}
+          <input type="hidden" name="parent_id" value="{{ parent.id }}">
+          {% endif %}
+
+          <div class="row g-3 mb-4">
+            <div class="col-8">
+              <label class="form-label small fw-semibold">Iconiță Bootstrap Icons</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white">
+                  <i class="bi {{ space.icon if space else 'bi-folder' }}" id="iconPrev"></i>
+                </span>
+                <input name="icon" type="text" class="form-control"
+                       value="{{ space.icon if space else 'bi-folder' }}"
+                       id="iconIn" placeholder="bi-folder"
+                       oninput="document.getElementById('iconPrev').className='bi '+this.value">
+              </div>
+              <div class="form-text">
+                Exemple: bi-folder, bi-people, bi-cash-stack, bi-cpu, bi-shield-check
+              </div>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold">Culoare</label>
+              <input name="color" type="color" class="form-control form-control-color w-100"
+                     value="{{ space.color if space else '#4f46e5' }}">
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+              <i class="bi bi-save me-1"></i>{{ 'Salvează' if space else 'Creează Spațiul' }}
+            </button>
+            <a href="{{ url_for('ecm_home') }}" class="btn btn-outline-secondary px-4">Anulează</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

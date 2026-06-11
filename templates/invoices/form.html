@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editare Factură' if invoice else 'Factură Nouă' }}{% endblock %}
+{% block page_title %}
+  <i class="bi bi-receipt me-2 text-primary"></i>
+  {{ 'Editare Factură' if invoice else 'Factură Nouă' }}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .field-group { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:1.25rem; margin-bottom:1rem; }
+  .field-group-title { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#64748b; margin-bottom:.75rem; }
+  .threshold-box { border-radius:10px; padding:.75rem 1rem; margin-top:.5rem; font-size:.85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- FORM -->
+  <div class="col-xl-8">
+    <form method="POST" enctype="multipart/form-data" id="invoiceForm">
+
+      <!-- 1. Identificare factură -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="field-group-title"><i class="bi bi-upc-scan me-2 text-primary"></i>1. Identificare Factură</div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Număr Factură *</label>
+              <input name="invoice_number" type="text" class="form-control" required
+                     value="{{ invoice.invoice_number if invoice else '' }}"
+                     placeholder="ex: FCT-2024-001">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Data Facturii *</label>
+              <input name="invoice_date" type="date" class="form-control" required
+                     value="{{ invoice.invoice_date if invoice else '' }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Data Scadenței</label>
+              <input name="due_date" type="date" class="form-control"
+                     value="{{ invoice.due_date if invoice else '' }}">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Date furnizor -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="field-group-title"><i class="bi bi-building me-2 text-primary"></i>2. Date Furnizor</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Denumire Furnizor *</label>
+              <input name="vendor_name" type="text" class="form-control" required
+                     value="{{ invoice.vendor_name if invoice else '' }}"
+                     placeholder="ex: SC Exemplu SRL">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">CUI / CIF</label>
+              <input name="vendor_cui" type="text" class="form-control"
+                     value="{{ invoice.vendor_cui if invoice else '' }}"
+                     placeholder="ex: RO12345678">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">IBAN Furnizor</label>
+              <input name="vendor_iban" type="text" class="form-control"
+                     value="{{ invoice.vendor_iban if invoice else '' }}"
+                     placeholder="RO49AAAA...">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Valori financiare -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="field-group-title"><i class="bi bi-cash-stack me-2 text-primary"></i>3. Valori Financiare</div>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Valoare Netă (fără TVA) *</label>
+              <div class="input-group">
+                <input name="amount" type="number" step="0.01" min="0" class="form-control"
+                       id="amountInput" required
+                       value="{{ invoice.amount if invoice else '' }}"
+                       placeholder="0.00">
+              </div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Cotă TVA</label>
+              <select name="vat_rate" class="form-select" id="vatRate">
+                {% for r in inv_eng.VAT_RATES %}
+                <option value="{{ r }}"
+                  {{ 'selected' if invoice and invoice.vat_rate==r else ('selected' if not invoice and r==19 else '') }}>
+                  {{ r }}%
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">TVA</label>
+              <input type="text" class="form-control bg-light" id="vatDisplay" readonly placeholder="0.00">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Total cu TVA</label>
+              <input type="text" class="form-control bg-light fw-bold text-primary"
+                     id="totalDisplay" readonly placeholder="0.00">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Monedă</label>
+              <select name="currency" class="form-select">
+                {% for c in inv_eng.CURRENCIES %}
+                <option {{ 'selected' if invoice and invoice.currency==c else ('selected' if not invoice and c=='RON' else '') }}>
+                  {{ c }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <!-- Threshold warning -->
+          <div id="thresholdBox" class="threshold-box mt-3" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- 4. Clasificare -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="field-group-title"><i class="bi bi-tags me-2 text-primary"></i>4. Clasificare</div>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">Categorie</label>
+              <select name="category" class="form-select">
+                {% for cat in inv_eng.INVOICE_CATEGORIES %}
+                <option {{ 'selected' if invoice and invoice.category==cat else '' }}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Centru de Cost</label>
+              <input name="cost_center" type="text" class="form-control"
+                     value="{{ invoice.cost_center if invoice else '' }}"
+                     placeholder="ex: IT-001, HR-002">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Descriere / Obiect factură</label>
+              <textarea name="description" class="form-control" rows="2"
+                        placeholder="Descrieți serviciile sau bunurile facturate...">{{ invoice.description if invoice else '' }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Note Interne</label>
+              <textarea name="internal_notes" class="form-control" rows="2"
+                        placeholder="Note interne vizibile doar aprobatorilor...">{{ invoice.internal_notes if invoice else '' }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Document atașat -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="field-group-title"><i class="bi bi-paperclip me-2 text-primary"></i>5. Fișier Factură</div>
+          {% if invoice and invoice.filename %}
+          <div class="d-flex align-items-center gap-3 p-3 bg-success bg-opacity-10 rounded-3 mb-3">
+            <i class="bi bi-file-earmark-check text-success fs-4"></i>
+            <div class="flex-grow-1">
+              <div class="small fw-semibold">{{ invoice.filename }}</div>
+              <div class="text-muted" style="font-size:.72rem">
+                {{ "%.1f"|format(invoice.file_size/1024) }} KB · {{ invoice.file_type }}
+              </div>
+            </div>
+            <a href="{{ url_for('download_invoice_file', invoice_id=invoice.id) }}"
+               class="btn btn-sm btn-outline-success rounded-pill">
+              <i class="bi bi-download me-1"></i>Descarcă
+            </a>
+          </div>
+          <label class="form-label small text-muted">Înlocuiește fișierul (opțional):</label>
+          {% else %}
+          <div class="alert alert-warning small mb-3 rounded-3">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            Fișierul facturii este obligatoriu pentru trimiterea spre aprobare.
+          </div>
+          {% endif %}
+          <input name="file" type="file" class="form-control"
+                 accept=".pdf,.jpg,.jpeg,.png,.tiff,.xml,.xlsx"
+                 {{ 'required' if not invoice else '' }}>
+          <div class="form-text">Acceptat: PDF, imagini (JPG, PNG, TIFF), XML, Excel. Max. 16 MB.</div>
+        </div>
+      </div>
+
+      <!-- Submit buttons -->
+      <div class="d-flex gap-3">
+        <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+          <i class="bi bi-save me-2"></i>
+          {{ 'Salvează Modificările' if invoice else 'Salvează Factura' }}
+        </button>
+        <a href="{{ url_for('invoices') }}" class="btn btn-outline-secondary px-4">Anulează</a>
+      </div>
+
+    </form>
+  </div>
+
+  <!-- SIDEBAR INFO -->
+  <div class="col-xl-4">
+    <div class="card border-0 shadow-sm rounded-4 mb-4 position-sticky" style="top:80px">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-info-circle me-2 text-primary"></i>Reguli Aprobare</h6>
+      </div>
+      <div class="card-body p-4">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="rounded-circle bg-info bg-opacity-15 text-info d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:28px;height:28px;font-size:.75rem">1</div>
+          <div>
+            <div class="small fw-semibold">Contabilitate</div>
+            <div class="text-muted" style="font-size:.75rem">Orice valoare — întotdeauna necesar</div>
+          </div>
+        </div>
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="rounded-circle bg-warning bg-opacity-15 text-warning d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:28px;height:28px;font-size:.75rem">2</div>
+          <div>
+            <div class="small fw-semibold">Manager</div>
+            <div class="text-muted" style="font-size:.75rem">Valoare ≥ {{ "{:,}".format(inv_eng.THRESHOLD_MANAGER) }} RON</div>
+          </div>
+        </div>
+        <div class="d-flex align-items-start gap-3">
+          <div class="rounded-circle bg-danger bg-opacity-15 text-danger d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:28px;height:28px;font-size:.75rem">3</div>
+          <div>
+            <div class="small fw-semibold">Director General</div>
+            <div class="text-muted" style="font-size:.75rem">Valoare ≥ {{ "{:,}".format(inv_eng.THRESHOLD_DIRECTOR) }} RON</div>
+          </div>
+        </div>
+
+        <hr class="my-3">
+        <div class="small text-muted">
+          <i class="bi bi-arrow-return-left me-2 text-warning"></i>
+          <strong>Returnare pentru corecție:</strong> orice nivel poate returna factura la inițiator pentru corectare, fără a o respinge definitiv.
+        </div>
+        <div class="small text-muted mt-2">
+          <i class="bi bi-x-circle me-2 text-danger"></i>
+          <strong>Respingere:</strong> definitivă — factura nu mai poate fi reaprobată.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const amountInput = document.getElementById('amountInput');
+const vatSelect   = document.getElementById('vatRate');
+const vatDisplay  = document.getElementById('vatDisplay');
+const totalDisplay= document.getElementById('totalDisplay');
+const thresholdBox= document.getElementById('thresholdBox');
+
+const T_MANAGER  = {{ inv_eng.THRESHOLD_MANAGER }};
+const T_DIRECTOR = {{ inv_eng.THRESHOLD_DIRECTOR }};
+
+function recalc() {
+  const amount = parseFloat(amountInput.value) || 0;
+  const rate   = parseFloat(vatSelect.value) || 0;
+  const vat    = Math.round(amount * rate) / 100;
+  const total  = amount + vat;
+
+  vatDisplay.value   = vat.toFixed(2);
+  totalDisplay.value = total.toFixed(2);
+
+  // Threshold indicator
+  if (amount <= 0) { thresholdBox.style.display='none'; return; }
+  thresholdBox.style.display='block';
+  if (total >= T_DIRECTOR) {
+    thresholdBox.className = 'threshold-box alert alert-danger mb-0';
+    thresholdBox.innerHTML = `<i class="bi bi-exclamation-octagon me-2"></i><strong>Sumă mare</strong> — Va necesita 3 niveluri de aprobare (Contabilitate → Manager → Director General)`;
+  } else if (total >= T_MANAGER) {
+    thresholdBox.className = 'threshold-box alert alert-warning mb-0';
+    thresholdBox.innerHTML = `<i class="bi bi-exclamation-triangle me-2"></i><strong>Sumă medie</strong> — Va necesita 2 niveluri de aprobare (Contabilitate → Manager)`;
+  } else {
+    thresholdBox.className = 'threshold-box alert alert-info mb-0';
+    thresholdBox.innerHTML = `<i class="bi bi-info-circle me-2"></i><strong>Sumă mică</strong> — Va necesita 1 nivel de aprobare (Contabilitate)`;
+  }
+}
+
+amountInput.addEventListener('input', recalc);
+vatSelect.addEventListener('change', recalc);
+recalc();
+</script>
+{% endblock %}

@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}{{ space.name }}{% endblock %}
+{% block page_title %}
+  <i class="bi {{ space.icon }} me-2" style="color:{{ space.color }}"></i>{{ space.name }}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .doc-row { transition:background .1s; }
+  .doc-row:hover { background:#f8fafc; }
+  .file-icon { width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0; }
+  .rule-badge { font-size:.65rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('ecm_home') }}">Repository</a></li>
+    {% for crumb in breadcrumb %}
+      {% if not loop.last %}
+      <li class="breadcrumb-item"><a href="{{ url_for('ecm_space', space_id=crumb.id) }}">{{ crumb.name }}</a></li>
+      {% else %}
+      <li class="breadcrumb-item active">{{ crumb.name }}</li>
+      {% endif %}
+    {% endfor %}
+  </ol>
+</nav>
+
+<!-- Action bar -->
+<div class="d-flex gap-2 mb-4 flex-wrap align-items-center">
+  <a href="{{ url_for('ecm_upload', space_id=space.id) }}" class="btn btn-primary btn-sm rounded-pill">
+    <i class="bi bi-upload me-1"></i>Încarcă Document
+  </a>
+  {% if session.role in ['admin','manager'] %}
+  <a href="{{ url_for('ecm_new_space', parent_id=space.id) }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+    <i class="bi bi-folder-plus me-1"></i>Subfolder Nou
+  </a>
+  <a href="{{ url_for('ecm_edit_space', space_id=space.id) }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+    <i class="bi bi-pencil me-1"></i>Editează
+  </a>
+  {% endif %}
+  <a href="{{ url_for('ecm_search') }}?space_id={{ space.id }}" class="btn btn-outline-primary btn-sm rounded-pill ms-auto">
+    <i class="bi bi-search me-1"></i>Caută în spațiu
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+
+    <!-- Subfolders -->
+    {% if children %}
+    <div class="row g-3 mb-4">
+      {% for ch in children %}
+      <div class="col-sm-6 col-md-4">
+        <a href="{{ url_for('ecm_space', space_id=ch.id) }}" class="text-decoration-none">
+          <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left:3px solid {{ ch.color or '#4f46e5' }} !important">
+            <div class="card-body p-3 d-flex align-items-center gap-2">
+              <i class="bi {{ ch.icon }}" style="color:{{ ch.color }};font-size:1.2rem"></i>
+              <div class="min-w-0">
+                <div class="small fw-semibold text-dark text-truncate">{{ ch.name }}</div>
+                <div class="text-muted" style="font-size:.7rem">
+                  {{ ch.doc_count }} doc · {{ ch.child_count }} subfoldere
+                </div>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Documents list -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Documente ({{ documents|length }})</h6>
+      </div>
+      <div class="card-body p-0">
+        {% if documents %}
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4">Nume</th>
+              <th>Tip Conținut</th>
+              <th>Versiune</th>
+              <th>Dimensiune</th>
+              <th>Actualizat</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for doc in documents %}
+          <tr class="doc-row">
+            <td class="ps-4">
+              <div class="d-flex align-items-center gap-2">
+                <div class="file-icon" style="background:{{ doc.ct_color or '#6c757d' }}20;color:{{ doc.ct_color or '#6c757d' }}">
+                  <i class="bi {{ doc.ct_icon or 'bi-file-earmark' }}"></i>
+                </div>
+                <div>
+                  <a href="{{ url_for('ecm_document', doc_id=doc.id) }}" class="text-dark fw-semibold text-decoration-none small">
+                    {{ doc.name }}
+                  </a>
+                  {% if doc.tags %}
+                  <div>
+                    {% for tag in doc.tags.split(',') %}
+                    <span class="badge bg-light text-secondary rounded-pill" style="font-size:.6rem">{{ tag.strip() }}</span>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td class="small text-muted">{{ doc.content_type_name or '—' }}</td>
+            <td>
+              <span class="badge bg-light text-secondary rounded-pill" style="font-size:.65rem">
+                v{{ doc.current_version }}
+              </span>
+            </td>
+            <td class="small text-muted">
+              {% if doc.file_size %}{{ "%.1f"|format(doc.file_size/1024) }} KB{% else %}—{% endif %}
+            </td>
+            <td class="small text-muted">{{ doc.updated_at[:10] }}</td>
+            <td>
+              {% if doc.is_checked_out %}
+              <span class="badge bg-warning text-dark rounded-pill" style="font-size:.65rem">
+                <i class="bi bi-lock me-1"></i>Check-out
+              </span>
+              {% else %}
+              <span class="badge bg-success bg-opacity-15 text-success rounded-pill" style="font-size:.65rem">Disponibil</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('ecm_document', doc_id=doc.id) }}" class="btn btn-sm btn-outline-primary rounded-pill" style="padding:.2rem .5rem">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <a href="{{ url_for('ecm_download', doc_id=doc.id) }}" class="btn btn-sm btn-outline-secondary rounded-pill" style="padding:.2rem .5rem">
+                  <i class="bi bi-download"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-folder2-open opacity-25 fs-1"></i>
+          <p class="mt-2 small">Niciun document în acest spațiu.</p>
+          <a href="{{ url_for('ecm_upload', space_id=space.id) }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-upload me-1"></i>Încarcă primul document
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar: Info + Permissions + Rules -->
+  <div class="col-lg-4">
+
+    <!-- Space info -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div style="width:48px;height:48px;border-radius:12px;background:{{ space.color }}20;color:{{ space.color }};display:flex;align-items:center;justify-content:center;font-size:1.4rem">
+            <i class="bi {{ space.icon }}"></i>
+          </div>
+          <div>
+            <div class="fw-bold">{{ space.name }}</div>
+            <div class="text-muted small">{{ space.description or '—' }}</div>
+          </div>
+        </div>
+        <div class="text-muted small">
+          <i class="bi bi-person me-1"></i>{{ space.creator_name or '—' }}
+          &nbsp;·&nbsp;
+          <i class="bi bi-calendar3 me-1"></i>{{ space.created_at[:10] }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Permissions -->
+    {% if session.role in ['admin','manager'] %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white px-4 pt-3 pb-0 border-0">
+        <h6 class="fw-bold small mb-0"><i class="bi bi-shield me-2 text-primary"></i>Permisiuni Spațiu</h6>
+      </div>
+      <div class="card-body p-3">
+        {% set sp_perms = ecm.get_permissions(space_id=space.id) %}
+        {% for p in sp_perms %}
+        <div class="d-flex align-items-center gap-2 py-1 border-bottom">
+          <span class="small">{{ p.user_name or ('Rol: '+p.role) }}</span>
+          <span class="badge bg-primary bg-opacity-15 text-primary ms-auto rounded-pill" style="font-size:.65rem">{{ p.permission }}</span>
+          <form method="POST" action="{{ url_for('ecm_set_space_permission', space_id=space.id) }}" class="d-inline">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="perm_id" value="{{ p.id }}">
+            <button type="submit" class="btn btn-xs btn-outline-danger rounded-pill" style="font-size:.65rem;padding:.1rem .3rem">×</button>
+          </form>
+        </div>
+        {% endfor %}
+        <form method="POST" action="{{ url_for('ecm_set_space_permission', space_id=space.id) }}" class="mt-2">
+          <input type="hidden" name="action" value="add">
+          <div class="d-flex gap-1">
+            <select name="permission" class="form-select form-select-sm" style="width:80px">
+              <option value="read">read</option>
+              <option value="write">write</option>
+              <option value="delete">delete</option>
+              <option value="manage">manage</option>
+            </select>
+            <select name="role" class="form-select form-select-sm">
+              <option value="">—Utilizator—</option>
+              <option value="employee">Angajat (toți)</option>
+              <option value="manager">Manager (toți)</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill">+</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Folder Rules -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-3 pb-0 border-0">
+        <h6 class="fw-bold small mb-0"><i class="bi bi-lightning me-2 text-warning"></i>Reguli Folder</h6>
+      </div>
+      <div class="card-body p-3">
+        {% for rule in rules %}
+        <div class="d-flex align-items-center gap-2 py-1 border-bottom">
+          <i class="bi bi-{{ 'check-circle text-success' if rule.is_active else 'circle text-muted' }}" style="font-size:.8rem"></i>
+          <div class="flex-grow-1 min-w-0">
+            <div class="small fw-semibold text-truncate">{{ rule.rule_name }}</div>
+            <div class="text-muted" style="font-size:.68rem">{{ rule.trigger_event }} → {{ rule.action_type }}</div>
+          </div>
+          <form method="POST" action="{{ url_for('ecm_space_rules', space_id=space.id) }}" class="d-flex gap-1">
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="rule_id" value="{{ rule.id }}">
+            <button type="submit" class="btn btn-xs btn-outline-secondary rounded-pill" style="font-size:.65rem;padding:.1rem .35rem" title="Activează/Dezactivează">⟳</button>
+          </form>
+          <form method="POST" action="{{ url_for('ecm_space_rules', space_id=space.id) }}">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="rule_id" value="{{ rule.id }}">
+            <button type="submit" class="btn btn-xs btn-outline-danger rounded-pill" style="font-size:.65rem;padding:.1rem .35rem">×</button>
+          </form>
+        </div>
+        {% endfor %}
+        <!-- Add rule form -->
+        <form method="POST" action="{{ url_for('ecm_space_rules', space_id=space.id) }}" class="mt-3">
+          <input type="hidden" name="action" value="add">
+          <div class="mb-2">
+            <input name="rule_name" class="form-control form-control-sm" placeholder="Nume regulă *" required>
+          </div>
+          <div class="row g-1 mb-2">
+            <div class="col-6">
+              <select name="trigger_event" class="form-select form-select-sm">
+                <option value="on_upload">La upload</option>
+                <option value="on_update">La actualizare</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <select name="action_type" class="form-select form-select-sm">
+                <option value="start_process">Pornește Proces</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-2">
+            <select name="action_value" class="form-select form-select-sm">
+              <option value="">— Selectează Procesul —</option>
+              {% for proc in processes %}
+              <option value="{{ proc.id }}">{{ proc.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <input type="hidden" name="condition_type" value="any">
+          <input type="hidden" name="condition_value" value="">
+          <button type="submit" class="btn btn-warning btn-sm w-100 rounded-pill">
+            <i class="bi bi-plus-lg me-1"></i>Adaugă Regulă
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

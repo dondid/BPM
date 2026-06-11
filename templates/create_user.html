@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Utilizator Nou{% endblock %}
+{% block page_title %}<i class="bi bi-person-plus me-2 text-primary"></i>Utilizator Nou{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width:600px">
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-4">
+      <form method="POST">
+
+        <h6 class="fw-bold mb-3 text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.08em">
+          <i class="bi bi-person me-1"></i>Date cont
+        </h6>
+
+        <div class="mb-3">
+          <label class="form-label">Username *</label>
+          <input type="text" name="username" class="form-control" required autocomplete="off">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Email *</label>
+          <input type="email" name="email" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Parolă *</label>
+          <input type="password" name="password" class="form-control" required autocomplete="new-password">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Nume complet *</label>
+          <input type="text" name="full_name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Departament</label>
+          <input type="text" name="department" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Rol *</label>
+          <select name="role" class="form-select">
+            <option value="employee">Employee — acces standard</option>
+            <option value="manager">Manager — aprobare taskuri</option>
+            <option value="admin">Admin — acces complet</option>
+          </select>
+        </div>
+
+        {% if spaces %}
+        <hr class="my-4">
+        <h6 class="fw-bold mb-3 text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.08em">
+          <i class="bi bi-folder-lock me-1"></i>Permisiuni ECM
+        </h6>
+        <p class="text-muted small mb-3">
+          Lasă <em>— fără acces —</em> dacă nu vrei să acorzi acces explicit.
+          Managerii au citire/scriere implicit, angajații nu au niciun acces implicit.
+        </p>
+        {% for space in spaces %}
+        <div class="d-flex align-items-center gap-2 mb-2 p-2 rounded-3 bg-light">
+          <i class="bi {{ space.icon }} flex-shrink-0" style="color:{{ space.color }};font-size:1rem"></i>
+          <span class="small fw-semibold flex-grow-1">{{ space.name }}</span>
+          <select name="perm_{{ space.id }}" class="form-select form-select-sm w-auto">
+            <option value="">— fără acces —</option>
+            <option value="read">Citire</option>
+            <option value="write">Scriere</option>
+            <option value="delete">Ștergere</option>
+            <option value="manage">Administrare</option>
+          </select>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <hr class="my-4">
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-1"></i>Creează Utilizator
+          </button>
+          <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-x me-1"></i>Anulează
+          </a>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Editare Utilizator{% endblock %}
+{% block page_title %}<i class="bi bi-person-gear me-2 text-primary"></i>Editare Utilizator{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white"
+               style="width:52px;height:52px;font-size:1.2rem;
+               background:{% if user.role=='admin' %}#dc2626{% elif user.role=='manager' %}#d97706{% else %}#16a34a{% endif %}">
+            {{ user.full_name[0]|upper }}
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">{{ user.full_name }}</h5>
+            <div class="text-muted small">@{{ user.username }} · {{ user.email }}</div>
+          </div>
+        </div>
+
+        <form method="POST">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Nume Complet</label>
+              <input name="full_name" type="text" class="form-control" value="{{ user.full_name }}" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Email</label>
+              <input name="email" type="email" class="form-control" value="{{ user.email }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Departament</label>
+              <input name="department" type="text" class="form-control" value="{{ user.department or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Rol</label>
+              <select name="role" class="form-select">
+                {% if user.role == 'employee' %}
+                  <option value="employee" selected>👤 Angajat</option>
+                {% else %}
+                  <option value="employee">👤 Angajat</option>
+                {% endif %}
+
+                {% if user.role == 'manager' %}
+                  <option value="manager" selected>👔 Manager</option>
+                {% else %}
+                  <option value="manager">👔 Manager</option>
+                {% endif %}
+
+                {% if user.role == 'admin' %}
+                  <option value="admin" selected>🛡️ Administrator</option>
+                {% else %}
+                  <option value="admin">🛡️ Administrator</option>
+                {% endif %}
+              </select>
+            </div>
+            <div class="col-12">
+              <!-- S-a modificat blocul de mai jos pentru a folosi ID-uri unice -->
+              {% if user.is_active %}
+                <div class="form-check">
+                  <input type="checkbox" name="is_active" class="form-check-input" id="is_active_on" checked>
+                  <label for="is_active_on" class="form-check-label small">Cont Activ</label>
+                </div>
+              {% else %}
+                <div class="form-check">
+                  <input type="checkbox" name="is_active" class="form-check-input" id="is_active_off">
+                  <label for="is_active_off" class="form-check-label small">Cont Activ</label>
+                </div>
+              {% endif %}
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Parolă Nouă (lasă gol pentru a nu schimba)</label>
+              <input name="new_password" type="password" class="form-control" placeholder="••••••••" minlength="6">
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+              <i class="bi bi-save me-1"></i>Salvează Modificările
+            </button>
+            <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">Înapoi</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

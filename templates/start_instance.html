@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Pornire Proces{% endblock %}
+{% block page_title %}<i class="bi bi-play-circle me-2 text-primary"></i>Pornire Instanță Nouă{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+
+    {# ── Sumarul etapelor procesului ───────────────────────────── #}
+    {% set steps = process.id | string %}
+    <div class="card border-0 shadow-sm rounded-4 mb-3">
+      <div class="card-body p-4">
+        <h6 class="fw-bold small text-muted text-uppercase mb-3">
+          <i class="bi bi-list-check me-2"></i>Etapele Procesului
+        </h6>
+        <div class="d-flex flex-column gap-1">
+          {% set ns = namespace(steps_rendered=false) %}
+          {# We'll just show process info since steps are passed via first_step #}
+          <div class="d-flex align-items-start gap-3">
+            <div class="d-flex flex-column align-items-center flex-shrink-0">
+              <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white bg-primary"
+                   style="width:28px;height:28px;font-size:.8rem">1</div>
+            </div>
+            <div class="pb-2 flex-grow-1">
+              <div class="small fw-semibold">
+                {{ first_step.name if first_step else 'Prima etapă' }}
+                {% if first_step and first_step.requires_document %}
+                <span class="badge bg-danger ms-1" style="font-size:.65rem">
+                  <i class="bi bi-paperclip me-1"></i>Doc obligatoriu
+                </span>
+                {% endif %}
+              </div>
+              {% if first_step and first_step.description %}
+              <div class="text-muted" style="font-size:.78rem">{{ first_step.description }}</div>
+              {% endif %}
+            </div>
+          </div>
+          <div class="text-muted small ps-5">
+            <i class="bi bi-three-dots-vertical"></i>
+            &nbsp;+ alte etape ale procesului {{ process.name }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ── Formularul principal ──────────────────────────────────── #}
+    <div class="card border-0 shadow-sm rounded-4 mb-3">
+      <div class="card-body p-4">
+
+        {# Header proces #}
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="icon-box bg-primary bg-opacity-10 text-primary"
+               style="width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.4rem">
+            <i class="bi bi-diagram-3"></i>
+          </div>
+          <div>
+            <h6 class="fw-bold mb-0">{{ process.name }}</h6>
+            <small class="text-muted">{{ process.category }}</small>
+          </div>
+        </div>
+
+        <form method="POST" enctype="multipart/form-data">
+
+          {# Titlu #}
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Titlul Instanței *</label>
+            <input name="title" type="text" class="form-control" required
+                   placeholder="ex: {{ title_placeholder }}">
+            <div class="form-text text-muted">
+              <i class="bi bi-info-circle me-1"></i>
+              Alege un titlu descriptiv specific acestei cereri.
+            </div>
+          </div>
+
+          {# Descriere #}
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Descriere / Detalii</label>
+            <textarea name="description" class="form-control" rows="3"
+                      placeholder="Informații suplimentare relevante pentru {{ process.name | lower }}..."></textarea>
+          </div>
+
+          {# ── Secțiunea document ──────────────────────────────── #}
+          {% if first_step and first_step.requires_document %}
+          {# Document OBLIGATORIU — cerut de primul step #}
+          <div class="mb-4 p-3 border border-danger rounded-3 bg-danger bg-opacity-5">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <i class="bi bi-paperclip text-danger fs-5"></i>
+              <span class="fw-semibold text-danger small">Document obligatoriu</span>
+              <span class="badge bg-danger" style="font-size:.65rem">Cerut de etapa „{{ first_step.name }}"</span>
+            </div>
+            <p class="text-muted small mb-2">
+              Această etapă necesită un document atașat pentru a putea porni procesul
+              (ex: formular cerere, factură, contract etc.).
+            </p>
+            <input type="file" name="trigger_document" class="form-control" required
+                   accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt">
+            <div class="mt-2">
+              <label class="form-label small text-muted">Descriere document (opțional)</label>
+              <input type="text" name="doc_description" class="form-control form-control-sm"
+                     placeholder="ex: Cerere concediu, Factură furnizor ABC...">
+            </div>
+          </div>
+          {% else %}
+          {# Document OPȚIONAL #}
+          <div class="mb-4">
+            <label class="form-label fw-semibold small">
+              <i class="bi bi-paperclip me-1 text-primary"></i>Atașează Document
+              <span class="text-muted fw-normal">(opțional)</span>
+            </label>
+            <div class="p-3 border border-dashed rounded-3 bg-light">
+              <div class="text-center text-muted small mb-2">
+                <i class="bi bi-cloud-upload fs-4 d-block mb-1 opacity-50"></i>
+                Poți atașa documentul care declanșează acest proces
+                (cerere, factură, specificație etc.)
+              </div>
+              <input type="file" name="trigger_document" class="form-control form-control-sm"
+                     accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt">
+              <div class="mt-2">
+                <input type="text" name="doc_description" class="form-control form-control-sm"
+                       placeholder="Descriere document (ex: Cerere echipament IT)">
+              </div>
+            </div>
+            <div class="form-text">
+              <i class="bi bi-info-circle me-1"></i>
+              Documentul va fi vizibil tuturor participanților la proces.
+            </div>
+          </div>
+          {% endif %}
+
+          {# Prioritate #}
+          <div class="mb-4">
+            <label class="form-label fw-semibold small">Prioritate</label>
+            <div class="d-flex gap-3 flex-wrap">
+              {% for val, label, icon in [('low','Scăzută','🟢'),('normal','Normală','🔵'),('high','Ridicată','🟡'),('urgent','Urgentă','🔴')] %}
+
+                <!-- S-a modificat blocul pentru a include tot div-ul .form-check în condiție, cu ID-uri unice pentru linter -->
+                {% if val == 'normal' %}
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="priority" id="p_{{ val }}_checked" value="{{ val }}" checked>
+                    <label class="form-check-label" for="p_{{ val }}_checked">{{ icon }} {{ label }}</label>
+                  </div>
+                {% else %}
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="priority" id="p_{{ val }}_unchecked" value="{{ val }}">
+                    <label class="form-check-label" for="p_{{ val }}_unchecked">{{ icon }} {{ label }}</label>
+                  </div>
+                {% endif %}
+
+              {% endfor %}
+            </div>
+          </div>
+
+          {# Butoane #}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+              <i class="bi bi-play-fill me-2"></i>Pornește Procesul
+            </button>
+            <a href="{{ url_for('view_process', process_id=process.id) }}"
+               class="btn btn-outline-secondary">Anulează</a>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

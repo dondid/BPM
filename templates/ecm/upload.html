@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Încarcă Document{% endblock %}
+{% block page_title %}<i class="bi bi-upload me-2 text-primary"></i>Încarcă Document{% endblock %}
+
+{% block content %}
+<nav class="mb-3">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('ecm_home') }}">Repository</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('ecm_space', space_id=space.id) }}">{{ space.name }}</a></li>
+    <li class="breadcrumb-item active">Încarcă Document</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="POST" enctype="multipart/form-data" id="uploadForm">
+
+      <!-- 1. Fișier -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-muted text-uppercase letter-spacing mb-3">
+            <i class="bi bi-paperclip me-2 text-primary"></i>1. Fișier
+          </div>
+          <div class="border-2 border-dashed rounded-3 p-4 text-center mb-3" id="dropZone"
+               style="border:2px dashed #cbd5e1;transition:border-color .2s,background .2s">
+            <i class="bi bi-cloud-upload text-primary" style="font-size:2.5rem"></i>
+            <p class="mt-2 mb-1 fw-semibold">Trage fișierul aici sau</p>
+            <label class="btn btn-outline-primary btn-sm rounded-pill mt-1" for="fileInput">
+              Selectează fișier
+            </label>
+            <input type="file" name="file" id="fileInput" class="d-none" required
+                   accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.tiff,.xml,.txt,.zip">
+            <div id="fileInfo" class="mt-2 text-muted small"></div>
+          </div>
+          <div class="form-text">Acceptat: PDF, Word, Excel, PowerPoint, imagini, XML, ZIP. Max 16 MB.</div>
+        </div>
+      </div>
+
+      <!-- 2. Informații document -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-muted text-uppercase mb-3">
+            <i class="bi bi-info-circle me-2 text-primary"></i>2. Informații Document
+          </div>
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label small fw-semibold">Denumire Document</label>
+              <input name="name" type="text" class="form-control" id="docName"
+                     placeholder="Se completează automat din numele fișierului">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Tip Conținut</label>
+            <select name="content_type_id" class="form-select" id="ctSelect" onchange="loadMetaFields(this.value)">
+              <option value="">— Fără tip —</option>
+              {% for ct in content_types %}
+              <option value="{{ ct.id }}" {% if preselect_ct == ct.id %}selected{% endif %}>
+                {{ ct.name }}
+              </option>
+              {% endfor %}
+            </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Descriere</label>
+              <textarea name="description" class="form-control" rows="2"
+                        placeholder="Descriere scurtă a documentului..."></textarea>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label small fw-semibold">Etichete (tags)</label>
+              <input name="tags" type="text" class="form-control"
+                     placeholder="ex: contract, 2024, urgent (separate prin virgulă)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Comentariu Versiune</label>
+              <input name="version_comment" type="text" class="form-control"
+                     value="Versiune inițială" placeholder="Versiune inițială">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Leagă de Instanță Proces (opțional)</label>
+              <select name="linked_instance_id" class="form-select">
+                <option value="">— Nicio legătură —</option>
+                {% for inst in instances %}
+                <option value="{{ inst.id }}">{{ inst.title }} — {{ inst.process_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Metadate specifice tipului (dinamic) -->
+      <div id="metaSection"></div>
+
+      <!-- Submit -->
+      <div class="d-flex gap-3">
+        <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+          <i class="bi bi-upload me-2"></i>Încarcă Documentul
+        </button>
+        <a href="{{ url_for('ecm_space', space_id=space.id) }}" class="btn btn-outline-secondary px-4">
+          Anulează
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Sidebar info -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm rounded-4 mb-4 position-sticky" style="top:80px">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div style="width:44px;height:44px;border-radius:10px;background:{{ space.color }}20;color:{{ space.color }};display:flex;align-items:center;justify-content:center;font-size:1.2rem">
+            <i class="bi {{ space.icon }}"></i>
+          </div>
+          <div>
+            <div class="fw-semibold">Destinație</div>
+            <div class="text-muted small">{{ space.name }}</div>
+          </div>
+        </div>
+        <p class="text-muted small">{{ space.description or '' }}</p>
+        <hr>
+        <div class="small text-muted">
+          <i class="bi bi-info-circle me-2 text-primary"></i>
+          Documentul va fi salvat ca <strong>versiunea 1.0</strong>. Poți adăuga versiuni ulterioare direct din pagina documentului.
+        </div>
+        <div class="small text-muted mt-2">
+          <i class="bi bi-lightning me-2 text-warning"></i>
+          Regulile de folder activ pot declanșa automat procese BPM la upload.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// File input → auto-fill name + file info
+document.getElementById('fileInput').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file) return;
+  const nameInput = document.getElementById('docName');
+  if (!nameInput.value) {
+    nameInput.value = file.name.replace(/\.[^/.]+$/, '');
+  }
+  document.getElementById('fileInfo').innerHTML =
+    `<i class="bi bi-file-earmark me-1 text-primary"></i><strong>${file.name}</strong> — ${(file.size/1024).toFixed(1)} KB`;
+  document.getElementById('dropZone').style.borderColor = '#4f46e5';
+  document.getElementById('dropZone').style.background = '#f5f3ff';
+});
+
+// Drag & drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.style.borderColor = '#4f46e5';
+  dropZone.style.background = '#f5f3ff';
+});
+dropZone.addEventListener('dragleave', () => {
+  dropZone.style.borderColor = '#cbd5e1';
+  dropZone.style.background = '';
+});
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  const dt = e.dataTransfer;
+  if (dt.files.length) {
+    document.getElementById('fileInput').files = dt.files;
+    document.getElementById('fileInput').dispatchEvent(new Event('change'));
+  }
+});
+
+// Load metadata fields when content type changes
+function loadMetaFields(ctId) {
+  const section = document.getElementById('metaSection');
+  if (!ctId) { section.innerHTML = ''; return; }
+  fetch(`/ecm/api/ct-fields/${ctId}`)
+    .then(r => r.json())
+    .then(fields => {
+      if (!fields.length) { section.innerHTML = ''; return; }
+      let html = `<div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-muted text-uppercase mb-3">
+            <i class="bi bi-tags me-2 text-primary"></i>3. Metadate Specifice
+          </div>
+          <div class="row g-3">`;
+      fields.forEach(f => {
+        html += `<div class="col-md-6">
+          <label class="form-label small fw-semibold">${f.field_label}${f.is_required ? ' *' : ''}</label>`;
+        if (f.field_type === 'select') {
+          html += `<select name="meta_${f.field_name}" class="form-select" ${f.is_required ? 'required' : ''}>
+            <option value="">— Selectează —</option>`;
+          (f.field_options || '').split(',').forEach(o => {
+            html += `<option>${o.trim()}</option>`;
+          });
+          html += '</select>';
+        } else if (f.field_type === 'date') {
+          html += `<input type="date" name="meta_${f.field_name}" class="form-control" ${f.is_required ? 'required' : ''}>`;
+        } else if (f.field_type === 'number') {
+          html += `<input type="number" step="0.01" name="meta_${f.field_name}" class="form-control" ${f.is_required ? 'required' : ''}>`;
+        } else if (f.field_type === 'textarea') {
+          html += `<textarea name="meta_${f.field_name}" class="form-control" rows="2"></textarea>`;
+        } else {
+          html += `<input type="text" name="meta_${f.field_name}" class="form-control" ${f.is_required ? 'required' : ''}>`;
+        }
+        html += '</div>';
+      });
+      html += '</div></div></div>';
+      section.innerHTML = html;
+    });
+}
+
+// Auto-load if preselected ct
+{% if preselect_ct %}
+loadMetaFields({{ preselect_ct }});
+{% endif %}
+</script>
+{% endblock %}

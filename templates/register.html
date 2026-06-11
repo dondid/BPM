@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center"
+     style="background:linear-gradient(135deg,#1e1b4b 0%,#4f46e5 100%)">
+  <div class="container" style="max-width:460px">
+    <div class="text-center mb-4">
+      <i class="bi bi-diagram-3-fill text-white" style="font-size:2.5rem"></i>
+      <h4 class="text-white fw-bold mt-2">FlowMaster BPM</h4>
+    </div>
+    <div class="card border-0 shadow-lg rounded-4">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-4">Creare Cont Nou</h5>
+        <form method="POST">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Nume Complet *</label>
+              <input name="full_name" type="text" class="form-control" placeholder="ex: Ion Popescu" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Utilizator *</label>
+              <input name="username" type="text" class="form-control" placeholder="username" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email *</label>
+              <input name="email" type="email" class="form-control" placeholder="email@exemplu.ro" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Departament</label>
+              <input name="department" type="text" class="form-control" placeholder="ex: IT, Contabilitate">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Parolă *</label>
+              <input name="password" type="password" class="form-control" placeholder="Minim 6 caractere" required minlength="6">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 mt-4 fw-semibold py-2">
+            <i class="bi bi-person-plus me-2"></i>Creează Contul
+          </button>
+        </form>
+        <hr class="my-3">
+        <p class="text-center small text-muted mb-0">
+          Ai deja cont?
+          <a href="{{ url_for('login') }}" class="fw-semibold text-decoration-none">Autentifică-te</a>
+        </p>
+      </div>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} mt-3 rounded-3">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+  </div>
+</div>
+{% endblock %}

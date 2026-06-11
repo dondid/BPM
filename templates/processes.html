@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Catalog Procese{% endblock %}
+{% block page_title %}<i class="bi bi-diagram-3 me-2 text-primary"></i>Catalog Procese{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <p class="text-muted mb-0">Gestionează și vizualizează toate procesele organizației</p>
+  {% if session.role in ['admin','manager'] %}
+  <a href="{{ url_for('new_process') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1"></i>Proces Nou
+  </a>
+  {% endif %}
+</div>
+
+{% if processes %}
+<div class="row g-3">
+  {% for proc in processes %}
+  {% set s_color, s_label = eng.get_status_badge(proc.status) %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card border-0 shadow-sm rounded-4 h-100 position-relative overflow-hidden">
+      <div class="position-absolute top-0 start-0 w-100" style="height:4px;background:
+        {% if proc.status=='active' %}#22c55e
+        {% elif proc.status=='archived' %}#64748b
+        {% else %}#f59e0b{% endif %}"></div>
+      <div class="card-body p-4 pt-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="badge bg-light text-secondary rounded-pill" style="font-size:.7rem">
+            <i class="bi bi-tag me-1"></i>{{ proc.category }}
+          </span>
+          <span class="badge bg-{{ s_color }} bg-opacity-15 text-{{ s_color }} rounded-pill" style="font-size:.7rem">
+            {{ s_label }}
+          </span>
+        </div>
+        <h6 class="fw-bold mt-2 mb-1">{{ proc.name }}</h6>
+        <p class="text-muted small mb-3" style="line-height:1.4;min-height:2.8em">
+          {{ proc.description[:90] + '…' if proc.description|length > 90 else proc.description or '—' }}
+        </p>
+        <div class="text-muted" style="font-size:.72rem">
+          <i class="bi bi-person me-1"></i>{{ proc.creator_name or 'N/A' }}
+          &nbsp;·&nbsp;
+          <i class="bi bi-calendar3 me-1"></i>{{ proc.created_at|date_fmt }}
+        </div>
+      </div>
+      <div class="card-footer bg-white border-top-0 px-4 pb-3 d-flex gap-2">
+        <a href="{{ url_for('view_process', process_id=proc.id) }}"
+           class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1">
+          <i class="bi bi-eye me-1"></i>Detalii
+        </a>
+        {% if proc.status == 'active' %}
+        <a href="{{ url_for('start_instance', process_id=proc.id) }}"
+           class="btn btn-sm btn-primary rounded-pill flex-grow-1">
+          <i class="bi bi-play-fill me-1"></i>Pornește
+        </a>
+        {% endif %}
+        {% if session.role in ['admin','manager'] %}
+        <a href="{{ url_for('edit_process', process_id=proc.id) }}"
+           class="btn btn-sm btn-outline-secondary rounded-pill">
+          <i class="bi bi-pencil"></i>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-diagram-3 text-muted" style="font-size:3rem;opacity:.3"></i>
+    <h5 class="mt-3 text-muted">Niciun proces definit</h5>
+    <p class="text-muted small">Creează primul tău proces BPM.</p>
+    {% if session.role in ['admin','manager'] %}
+    <a href="{{ url_for('new_process') }}" class="btn btn-primary mt-2">
+      <i class="bi bi-plus-lg me-1"></i>Creează Proces
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

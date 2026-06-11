@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center"
+     style="background:linear-gradient(135deg,#1e1b4b 0%,#4f46e5 100%)">
+  <div class="container" style="max-width:420px">
+
+    <div class="text-center mb-4">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-3 mb-3"
+           style="width:64px;height:64px;background:rgba(255,255,255,.15)">
+        <i class="bi bi-diagram-3-fill text-white" style="font-size:2rem"></i>
+      </div>
+      <h4 class="text-white fw-bold mb-1">FlowMaster BPM</h4>
+      <p class="text-white-50 small">Business Process Management System</p>
+    </div>
+
+    <div class="card border-0 shadow-lg rounded-4">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-4">Autentificare</h5>
+        <form method="POST">
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Utilizator</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0">
+                <i class="bi bi-person text-muted"></i>
+              </span>
+              <input name="username" type="text" class="form-control border-start-0 ps-0"
+                     placeholder="Introdu utilizatorul" required autofocus>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold small">Parolă</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0">
+                <i class="bi bi-lock text-muted"></i>
+              </span>
+              <input name="password" type="password" class="form-control border-start-0 ps-0"
+                     placeholder="••••••••" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Intră în sistem
+          </button>
+        </form>
+
+        <hr class="my-3">
+        <p class="text-center small text-muted mb-0">
+          Nu ai cont?
+          <a href="{{ url_for('register') }}" class="fw-semibold text-decoration-none">Înregistrează-te</a>
+        </p>
+      </div>
+    </div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} mt-3 rounded-3 shadow-sm">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,738 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.name }}{% endblock %}
+{% block page_title %}
+  <i class="bi {{ doc.ct_icon or 'bi-file-earmark' }} me-2" style="color:{{ doc.ct_color or '#6c757d' }}"></i>{{ doc.name }}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .version-row { transition: background .1s; }
+  .version-row:hover { background: #f8fafc; }
+  .meta-label { color: #64748b; font-size: .8rem; width: 40%; }
+  .meta-val   { font-size: .82rem; font-weight: 600; }
+  .perm-row   { font-size: .8rem; }
+  #previewFrame { border: none; border-radius: 8px; background: #f8fafc; }
+  .wf-card { transition: all .15s; cursor: pointer; }
+  .wf-card:hover { border-color: #4f46e5 !important; background: #f8f7ff; }
+  .wf-radio:checked + .wf-card {
+    border-color: #4f46e5 !important;
+    background: #eef2ff;
+    box-shadow: 0 0 0 2px rgba(79,70,229,.2);
+  }
+  .wf-radio:checked + .wf-card .wf-check { opacity: 1 !important; }
+  .wf-new-card { transition: all .15s; }
+  .wf-new-card:hover { border-color: #4f46e5 !important; background: #f8f7ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<nav class="mb-3">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('ecm_home') }}">Repository</a></li>
+    {% for crumb in breadcrumb %}
+    <li class="breadcrumb-item">
+      <a href="{{ url_for('ecm_space', space_id=crumb.id) }}">{{ crumb.name }}</a>
+    </li>
+    {% endfor %}
+    <li class="breadcrumb-item active text-truncate" style="max-width:200px">{{ doc.name }}</li>
+  </ol>
+</nav>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+  <div class="card-body p-4">
+    <div class="row align-items-start">
+
+      <div class="col-md-7">
+        <div class="d-flex gap-2 flex-wrap mb-2">
+          {% if doc.content_type_name %}
+          <span class="badge rounded-pill"
+                style="background:{{ doc.ct_color }}20;color:{{ doc.ct_color }}">
+            <i class="bi {{ doc.ct_icon }} me-1"></i>{{ doc.content_type_name }}
+          </span>
+          {% endif %}
+          <span class="badge bg-light text-secondary rounded-pill">
+            <i class="bi bi-folder me-1"></i>{{ doc.space_name }}
+          </span>
+          <span class="badge bg-primary bg-opacity-15 text-primary rounded-pill">
+            v{{ doc.current_version }}
+          </span>
+          {% if doc.is_checked_out %}
+          <span class="badge bg-warning text-dark rounded-pill">
+            <i class="bi bi-lock me-1"></i>Check-out: {{ doc.checked_out_by_name }}
+          </span>
+          {% endif %}
+        </div>
+
+        <h5 class="fw-bold mb-1">{{ doc.name }}</h5>
+        {% if doc.description %}
+        <p class="text-muted small mb-2">{{ doc.description }}</p>
+        {% endif %}
+
+        {% if doc.tags %}
+        <div class="d-flex gap-1 flex-wrap mb-2">
+          {% for tag in doc.tags.split(',') %}
+          <span class="badge bg-light text-secondary rounded-pill" style="font-size:.7rem">
+            <i class="bi bi-tag me-1"></i>{{ tag.strip() }}
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="text-muted small">
+          <i class="bi bi-person me-1"></i>{{ doc.creator_name }}
+          &nbsp;·&nbsp;<i class="bi bi-calendar3 me-1"></i>Creat: {{ doc.created_at[:10] }}
+          &nbsp;·&nbsp;<i class="bi bi-arrow-clockwise me-1"></i>Actualizat: {{ doc.updated_at[:10] }}
+        </div>
+      </div>
+
+      <div class="col-md-5 mt-3 mt-md-0">
+        <div class="p-3 bg-light rounded-3 small">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Fișier curent:</span>
+            <span class="fw-semibold">{{ doc.filename }}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Dimensiune:</span>
+            <span>{% if doc.file_size %}{{ "%.1f"|format(doc.file_size/1024) }} KB{% else %}—{% endif %}</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span class="text-muted">Tip:</span>
+            <span>{{ doc.file_type or '—' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-3 flex-wrap">
+
+      <a href="{{ url_for('ecm_download', doc_id=doc.id) }}"
+         class="btn btn-primary btn-sm rounded-pill">
+        <i class="bi bi-download me-1"></i>Descarcă v{{ doc.current_version }}
+      </a>
+
+      {% if doc.file_type and ('pdf' in doc.file_type or 'image' in doc.file_type) %}
+      <button class="btn btn-outline-primary btn-sm rounded-pill"
+              data-bs-toggle="modal" data-bs-target="#previewModal">
+        <i class="bi bi-eye me-1"></i>Preview
+      </button>
+      {% endif %}
+
+      {% if not doc.is_checked_out %}
+      <form method="POST" action="{{ url_for('ecm_checkout', doc_id=doc.id) }}">
+        <button type="submit" class="btn btn-outline-warning btn-sm rounded-pill">
+          <i class="bi bi-lock me-1"></i>Check-out
+        </button>
+      </form>
+      {% elif doc.checked_out_by == session.user_id or session.role == 'admin' %}
+      <button class="btn btn-success btn-sm rounded-pill"
+              data-bs-toggle="collapse" data-bs-target="#checkinForm">
+        <i class="bi bi-unlock me-1"></i>Check-in
+      </button>
+      <form method="POST" action="{{ url_for('ecm_discard_checkout', doc_id=doc.id) }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill">
+          <i class="bi bi-x me-1"></i>Anulează Check-out
+        </button>
+      </form>
+      {% endif %}
+
+      <button class="btn btn-outline-secondary btn-sm rounded-pill"
+              data-bs-toggle="collapse" data-bs-target="#newVersionForm">
+        <i class="bi bi-plus-circle me-1"></i>Versiune Nouă
+      </button>
+
+      {% if doc.status == 'active' %}
+      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill"
+              data-bs-toggle="modal" data-bs-target="#workflowModal">
+        <i class="bi bi-diagram-3 me-1"></i>Pornește Workflow
+        {% if linked_instances %}
+        <span class="badge bg-primary ms-1">{{ linked_instances|length }}</span>
+        {% endif %}
+      </button>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('ecm_delete_document', doc_id=doc.id) }}"
+            onsubmit="return confirm('Mută documentul în Coșul de Gunoi?')"
+            class="ms-auto">
+        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill">
+          <i class="bi bi-trash me-1"></i>Șterge
+        </button>
+      </form>
+    </div>
+
+    <div class="collapse mt-3" id="newVersionForm">
+      <div class="border rounded-3 p-3 bg-light">
+        <h6 class="small fw-bold mb-2">
+          <i class="bi bi-upload me-2 text-primary"></i>Încarcă Versiune Nouă
+        </h6>
+        <form method="POST" action="{{ url_for('ecm_new_version', doc_id=doc.id) }}"
+              enctype="multipart/form-data">
+          <div class="row g-2">
+            <div class="col-md-5">
+              <input type="file" name="file" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+              <input name="comment" type="text" class="form-control form-control-sm"
+                     placeholder="Comentariu versiune">
+            </div>
+            <div class="col-md-2 d-flex align-items-center">
+              <div class="form-check">
+                <input type="checkbox" name="is_major" class="form-check-input" id="isMajorNV">
+                <label for="isMajorNV" class="form-check-label small">Major</label>
+              </div>
+            </div>
+            <div class="col-md-1">
+              <button type="submit" class="btn btn-primary btn-sm w-100">↑</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if doc.is_checked_out and (doc.checked_out_by == session.user_id or session.role == 'admin') %}
+    <div class="collapse mt-3" id="checkinForm">
+      <div class="border border-success rounded-3 p-3" style="background:#f0fdf4">
+        <h6 class="small fw-bold mb-2 text-success">
+          <i class="bi bi-unlock me-2"></i>Check-in — Salvează modificările
+        </h6>
+        <form method="POST" action="{{ url_for('ecm_new_version', doc_id=doc.id) }}"
+              enctype="multipart/form-data">
+          <div class="row g-2">
+            <div class="col-md-5">
+              <input type="file" name="file" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+              <input name="comment" type="text" class="form-control form-control-sm"
+                     placeholder="Ce s-a modificat?" required>
+            </div>
+            <div class="col-md-2 d-flex align-items-center">
+              <div class="form-check">
+                <input type="checkbox" name="is_major" class="form-check-input" id="isMajorCI">
+                <label for="isMajorCI" class="form-check-label small">Major</label>
+              </div>
+            </div>
+            <div class="col-md-1">
+              <button type="submit" class="btn btn-success btn-sm w-100">✓</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+  <div class="card-header bg-white px-4 pt-3 pb-2 border-0 d-flex align-items-center justify-content-between">
+    <h6 class="fw-bold small mb-0">
+      <i class="bi bi-diagram-3 me-2 text-primary"></i>
+      Workflow-uri Asociate
+      {% if linked_instances %}
+      <span class="badge bg-primary rounded-pill ms-1">{{ linked_instances|length }}</span>
+      {% endif %}
+    </h6>
+    {% if doc.status == 'active' %}
+    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill"
+            data-bs-toggle="modal" data-bs-target="#workflowModal">
+      <i class="bi bi-plus-lg me-1"></i>Pornește Workflow
+    </button>
+    {% endif %}
+  </div>
+  <div class="card-body p-3">
+    {% if linked_instances %}
+      {% for inst in linked_instances %}
+      {% set sc, sl = eng.get_status_badge(inst.status) %}
+      <div class="d-flex align-items-center gap-3 py-2 {% if not loop.last %}border-bottom{% endif %}">
+        <span class="badge bg-{{ sc }} rounded-pill">{{ sl }}</span>
+        <div class="flex-grow-1 min-w-0">
+          <div class="small fw-semibold text-truncate">
+            <a href="{{ url_for('view_instance', instance_id=inst.id) }}"
+               class="text-decoration-none text-dark">{{ inst.title }}</a>
+          </div>
+          <div class="text-muted" style="font-size:.72rem">
+            <i class="bi bi-diagram-3 me-1"></i>{{ inst.process_name }}
+            &nbsp;·&nbsp;<i class="bi bi-person me-1"></i>{{ inst.starter_name }}
+            &nbsp;·&nbsp;{{ inst.started_at[:10] }}
+          </div>
+        </div>
+        <a href="{{ url_for('view_instance', instance_id=inst.id) }}"
+           class="btn btn-sm btn-outline-secondary rounded-pill">
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="text-center text-muted py-3" style="font-size:.85rem">
+      <i class="bi bi-diagram-3 opacity-25 fs-3 d-block mb-1"></i>
+      Niciun workflow asociat acestui document.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <div class="col-lg-7">
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold">
+          <i class="bi bi-clock-history me-2 text-primary"></i>Istoric Versiuni ({{ versions|length }})
+        </h6>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4">Ver.</th>
+              <th>Fișier</th>
+              <th>Dimensiune</th>
+              <th>Autor</th>
+              <th>Dată</th>
+              <th>Comentariu</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in versions %}
+            <tr class="version-row {% if v.version == doc.current_version %}table-primary{% endif %}">
+              <td class="ps-4">
+                <span class="badge {% if v.version == doc.current_version %}bg-primary{% else %}bg-light text-secondary{% endif %} rounded-pill">
+                  {% if v.is_major %}v{% else %}.{% endif %}{{ v.version }}
+                  {% if v.version == doc.current_version %}
+                  <i class="bi bi-star-fill ms-1" style="font-size:.6rem"></i>
+                  {% endif %}
+                </span>
+              </td>
+              <td class="small fw-semibold text-truncate" style="max-width:140px">{{ v.filename }}</td>
+              <td class="small text-muted">{{ "%.1f"|format(v.file_size/1024) }} KB</td>
+              <td class="small text-muted">{{ v.creator_name }}</td>
+              <td class="small text-muted">{{ v.created_at[:10] }}</td>
+              <td class="small text-muted fst-italic" style="max-width:100px">
+                {{ v.comment[:40] if v.comment else '—' }}
+              </td>
+              <td>
+                <a href="{{ url_for('ecm_download', doc_id=doc.id, version=v.version) }}"
+                   class="btn btn-xs btn-outline-secondary rounded-pill"
+                   style="font-size:.7rem;padding:.15rem .4rem">
+                  <i class="bi bi-download"></i>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-4 pb-0 border-0">
+        <h6 class="fw-bold">
+          <i class="bi bi-pencil-square me-2 text-primary"></i>Metadate Document
+        </h6>
+      </div>
+      <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('ecm_edit_document', doc_id=doc.id) }}">
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              <label class="form-label small fw-semibold">Denumire Document</label>
+              <input name="name" type="text" class="form-control form-control-sm"
+                     value="{{ doc.name }}" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Tip Conținut</label>
+              <select name="content_type_id" class="form-select form-select-sm"
+                      id="ctSelector" onchange="loadFields(this.value)">
+                <option value="">— Niciun tip —</option>
+                {% for ct in ecm.get_all_content_types() %}
+                  {% if doc.content_type_id == ct.id %}
+                    <option value="{{ ct.id }}" selected>{{ ct.name }}</option>
+                  {% else %}
+                    <option value="{{ ct.id }}">{{ ct.name }}</option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Descriere</label>
+              <textarea name="description" class="form-control form-control-sm"
+                        rows="2">{{ doc.description }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Etichete (tags, separate prin virgulă)</label>
+              <input name="tags" type="text" class="form-control form-control-sm"
+                     value="{{ doc.tags }}" placeholder="ex: urgent, 2024, Q1">
+            </div>
+          </div>
+
+          <div id="customFields">
+            {% if ct_fields %}
+            <div class="border rounded-3 p-3 mb-3 bg-light">
+              <div class="small fw-bold text-muted mb-2">
+                <i class="bi bi-tags me-1"></i>Câmpuri specifice: {{ doc.content_type_name }}
+              </div>
+              <div class="row g-2">
+                {# Câmpurile custom vor fi încărcate aici prin JavaScript #}
+              </div>
+            </div>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill">
+            <i class="bi bi-save me-1"></i>Salvează Metadatele
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div><div class="col-lg-5">
+
+    {% if metadata %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white px-4 pt-3 pb-0 border-0">
+        <h6 class="fw-bold small mb-0">
+          <i class="bi bi-card-list me-2 text-primary"></i>Metadate Specifice
+        </h6>
+      </div>
+      <div class="card-body p-4">
+        <table class="table table-borderless mb-0">
+          {% for key, val in metadata.items() %}
+          <tr>
+            <td class="meta-label ps-0">{{ key.replace('_',' ').title() }}</td>
+            <td class="meta-val">{{ val }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if session.role in ['admin','manager'] %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white px-4 pt-3 pb-0 border-0">
+        <h6 class="fw-bold small mb-0">
+          <i class="bi bi-shield-lock me-2 text-primary"></i>Permisiuni Document
+        </h6>
+      </div>
+      <div class="card-body p-3">
+        {% if perms %}
+        {% for p in perms %}
+        <div class="d-flex align-items-center gap-2 py-1 perm-row border-bottom">
+          <i class="bi bi-person-circle text-muted"></i>
+          <span class="flex-grow-1">{{ p.user_name or ('Rol: ' + p.role) }}</span>
+
+          {% set bg_class = 'bg-secondary' %}
+          {% if p.permission == 'manage' %}
+            {% set bg_class = 'bg-danger' %}
+          {% elif p.permission == 'delete' %}
+            {% set bg_class = 'bg-warning text-dark' %}
+          {% elif p.permission == 'write' %}
+            {% set bg_class = 'bg-info' %}
+          {% endif %}
+
+          <span class="badge rounded-pill {{ bg_class }}" style="font-size:.65rem">
+            {{ p.permission }}
+          </span>
+
+          <form method="POST" action="{{ url_for('ecm_set_permission', doc_id=doc.id) }}">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="perm_id" value="{{ p.id }}">
+            <button type="submit" class="btn btn-xs btn-outline-danger rounded-pill"
+                    style="font-size:.65rem;padding:.1rem .35rem">×</button>
+          </form>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted small mb-2">Permisiuni moștenite din spațiu.</p>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('ecm_set_permission', doc_id=doc.id) }}" class="mt-2">
+          <input type="hidden" name="action" value="add">
+          <div class="row g-1">
+            <div class="col-5">
+              <select name="user_id" class="form-select form-select-sm">
+                <option value="">— Utilizator —</option>
+                {% for u in all_users %}
+                {% if u.is_active %}
+                <option value="{{ u.id }}">{{ u.full_name }}</option>
+                {% endif %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-4">
+              <select name="permission" class="form-select form-select-sm">
+                {% for p in PERMISSIONS %}
+                <option>{{ p }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-3">
+              <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill">+ Add</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if space_perms %}
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white px-4 pt-3 pb-0 border-0">
+        <h6 class="fw-bold small mb-0 text-muted">
+          <i class="bi bi-diagram-3 me-2"></i>Permisiuni Moștenite (Spațiu)
+        </h6>
+      </div>
+      <div class="card-body p-3">
+        {% for p in space_perms %}
+        <div class="d-flex align-items-center gap-2 py-1 perm-row">
+          <i class="bi bi-folder text-muted" style="font-size:.8rem"></i>
+          <span class="small flex-grow-1 text-muted">{{ p.user_name or ('Rol: ' + p.role) }}</span>
+          <span class="badge bg-light text-secondary rounded-pill"
+                style="font-size:.6rem">{{ p.permission }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div></div><div class="modal fade" id="workflowModal" tabindex="-1" aria-labelledby="workflowModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+
+      <div class="modal-header border-0 px-4 pt-4 pb-0">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="workflowModalLabel">
+            <i class="bi bi-diagram-3 me-2 text-primary"></i>Pornește Workflow
+          </h5>
+          <p class="text-muted small mb-0 mt-1">
+            Fișierul <strong>{{ doc.filename or doc.name }}</strong>
+            va fi atașat automat primei etape.
+          </p>
+        </div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Închide"></button>
+      </div>
+
+      <div class="modal-body px-4 pb-4 pt-3">
+        <form method="POST" action="{{ url_for('ecm_start_workflow', doc_id=doc.id) }}">
+
+          <div class="mb-4">
+            <p class="form-label fw-semibold small">Selectează Procesul *</p>
+            <div class="d-flex flex-column gap-2">
+
+              {% for proc in active_processes %}
+              <label class="d-block" style="cursor:pointer">
+                <input type="radio" name="process_id" value="{{ proc.id }}"
+                       class="d-none wf-radio" required
+                       onchange="wfPrefill('{{ proc.name | e }}')">
+
+                <span class="wf-card border rounded-3 p-3 d-flex align-items-center gap-3 d-block">
+                  <span class="flex-shrink-0 rounded-2 d-flex align-items-center justify-content-center text-white"
+                       style="width:38px;height:38px;background:#4f46e5;font-size:1rem">
+                    <i class="bi bi-diagram-3"></i>
+                  </span>
+                  <span class="flex-grow-1 d-block">
+                    <span class="fw-semibold small d-block">{{ proc.name }}</span>
+                    <span class="text-muted d-block" style="font-size:.75rem">
+                      <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill">
+                        {{ proc.category }}
+                      </span>
+                      {% if proc.description %}
+                      &nbsp;{{ proc.description|truncate(60) }}
+                      {% endif %}
+                    </span>
+                  </span>
+                  <i class="bi bi-check-circle-fill text-primary wf-check" style="opacity:0;font-size:1.2rem"></i>
+                </span>
+              </label>
+              {% else %}
+              <div class="alert alert-info rounded-3 small mb-0">
+                <i class="bi bi-info-circle me-2"></i>
+                Nu există procese active. Creează un proces nou mai jos.
+              </div>
+              {% endfor %}
+
+              <a href="{{ url_for('new_process') }}" class="text-decoration-none d-block">
+                <span class="wf-new-card border rounded-3 p-3 d-flex align-items-center gap-3 d-block"
+                     style="border-style:dashed !important;border-color:#cbd5e1 !important;">
+                  <span class="flex-shrink-0 rounded-2 d-flex align-items-center justify-content-center"
+                       style="width:38px;height:38px;background:#f1f5f9;color:#64748b;font-size:1rem">
+                    <i class="bi bi-plus-lg"></i>
+                  </span>
+                  <span class="flex-grow-1 d-block">
+                    <span class="fw-semibold small text-secondary d-block">Creează Proces Nou</span>
+                    <span class="text-muted d-block" style="font-size:.75rem">
+                      Definește un flux personalizat în catalogul de procese
+                    </span>
+                  </span>
+                  <i class="bi bi-arrow-right text-muted"></i>
+                </span>
+              </a>
+
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="wfModalTitle" class="form-label fw-semibold small">Titlul Workflow-ului *</label>
+            <input type="text" name="title" id="wfModalTitle" class="form-control" required
+                   placeholder="ex: Aprobare — {{ doc.name | e }}">
+          </div>
+
+          <div class="mb-3">
+            <label for="wfModalDesc" class="form-label fw-semibold small">Descriere / Instrucțiuni</label>
+            <textarea name="description" id="wfModalDesc" class="form-control" rows="2"
+                      placeholder="Detalii pentru aprobatori sau participanți..."></textarea>
+          </div>
+
+          <div class="mb-4">
+            <p class="form-label fw-semibold small mb-2">Prioritate</p>
+            <div class="d-flex gap-3 flex-wrap">
+              {% for val, lbl, icon in [
+                ('low',    'Scăzută',  '🟢'),
+                ('normal', 'Normală',  '🔵'),
+                ('high',   'Ridicată', '🟡'),
+                ('urgent', 'Urgentă',  '🔴')
+              ] %}
+
+              {% if val == 'normal' %}
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="priority" id="wfPrio_{{ val }}_checked" value="{{ val }}" checked>
+                  <label class="form-check-label small" for="wfPrio_{{ val }}_checked">{{ icon }} {{ lbl }}</label>
+                </div>
+              {% else %}
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="priority" id="wfPrio_{{ val }}_unchecked" value="{{ val }}">
+                  <label class="form-check-label small" for="wfPrio_{{ val }}_unchecked">{{ icon }} {{ lbl }}</label>
+                </div>
+              {% endif %}
+
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+
+            {% if active_processes %}
+            <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+               <i class="bi bi-play-fill me-2"></i>Pornește Workflow
+             </button>
+             {% else %}
+             <button type="submit" class="btn btn-primary flex-grow-1 py-2" disabled>
+               <i class="bi bi-play-fill me-2"></i>Pornește Workflow
+             </button>
+             {% endif %}
+            <button type="button" class="btn btn-outline-secondary px-4"
+                    data-bs-dismiss="modal">Anulează</button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold" id="previewModalLabel">
+          <i class="bi bi-eye me-2 text-primary"></i>Preview: {{ doc.filename }}
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Închide"></button>
+      </div>
+      <div class="modal-body p-3">
+        {% if doc.file_type and 'pdf' in doc.file_type %}
+        <iframe id="previewFrame"
+                src="{{ url_for('ecm_preview', doc_id=doc.id) }}"
+                width="100%" height="600px"
+                title="Preview {{ doc.filename }}"></iframe>
+        {% elif doc.file_type and 'image' in doc.file_type %}
+        <img src="{{ url_for('ecm_preview', doc_id=doc.id) }}"
+             class="img-fluid rounded-3 mx-auto d-block"
+             style="max-height:600px"
+             alt="Preview {{ doc.filename }}">
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  /**
+   * Pre-completează titlul workflow-ului cu numele procesului selectat.
+   */
+  function wfPrefill(procName) {
+    const inp = document.getElementById('wfModalTitle');
+    if (inp && !inp.value) {
+      inp.value = procName + ' — {{ doc.name | e }}';
+    }
+  }
+
+  /**
+   * Încarcă dinamic câmpurile de metadate pentru tipul de conținut selectat.
+   */
+  function loadFields(ctId) {
+    const container = document.getElementById('customFields');
+    if (!container) return;
+    if (!ctId) {
+      container.innerHTML = '';
+      return;
+    }
+
+    fetch(`/ecm/api/ct-fields/${ctId}`)
+      .then(function(r) { return r.json(); })
+      .then(function(fields) {
+        if (!fields || !fields.length) {
+          container.innerHTML = '';
+          return;
+        }
+
+        // We use \x3C instead of < to prevent HTML linters from crashing on JS strings
+        let html = '\x3Cdiv class="border rounded-3 p-3 mb-3 bg-light">'
+                 + '\x3Cdiv class="small fw-bold text-muted mb-2">'
+                 + '\x3Ci class="bi bi-tags me-1">\x3C/i>Câmpuri specifice tipului selectat\x3C/div>'
+                 + '\x3Cdiv class="row g-2">';
+
+        fields.forEach(function(f) {
+          html += '\x3Cdiv class="col-md-6">'
+                + '\x3Clabel class="form-label" style="font-size:.75rem;font-weight:600">'
+                + f.field_label + (f.is_required ? ' *' : '')
+                + '\x3C/label>';
+
+          if (f.field_type === 'select') {
+            html += '\x3Cselect name="meta_' + f.field_name + '" class="form-select form-select-sm">'
+                  + '\x3Coption value="">—\x3C/option>';
+            (f.field_options || '').split(',').forEach(function(o) {
+              html += '\x3Coption>' + o.trim() + '\x3C/option>';
+            });
+            html += '\x3C/select>';
+          } else if (f.field_type === 'date') {
+            html += '\x3Cinput type="date" name="meta_' + f.field_name
+                  + '" class="form-control form-control-sm" />';
+          } else if (f.field_type === 'number') {
+            html += '\x3Cinput type="number" step="0.01" name="meta_' + f.field_name
+                  + '" class="form-control form-control-sm" />';
+          } else if (f.field_type === 'textarea') {
+            html += '\x3Ctextarea name="meta_' + f.field_name
+                  + '" class="form-control form-control-sm" rows="2">\x3C/textarea>';
+          } else {
+            html += '\x3Cinput type="text" name="meta_' + f.field_name
+                  + '" class="form-control form-control-sm" />';
+          }
+
+          html += '\x3C/div>';
+        });
+
+        html += '\x3C/div>\x3C/div>';
+        container.innerHTML = html;
+      })
+      .catch(function(err) {
+        console.error('Eroare la încărcarea câmpurilor:', err);
+      });
+  }
+</script>
+{% endblock %}

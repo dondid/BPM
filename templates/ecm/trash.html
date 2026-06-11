@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Coș de Gunoi ECM{% endblock %}
+{% block page_title %}<i class="bi bi-trash me-2 text-danger"></i>Coș de Gunoi{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <p class="text-muted mb-0 flex-grow-1">
+    Documentele din coș pot fi restaurate sau șterse definitiv.
+    {% if not is_admin %} Vizualizezi doar documentele șterse de tine.{% endif %}
+  </p>
+  <a href="{{ url_for('ecm_home') }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+    <i class="bi bi-arrow-left me-1"></i>Înapoi la Repository
+  </a>
+</div>
+
+{% if items %}
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="ps-4">Document</th>
+          <th>Spațiu Original</th>
+          <th>Șters De</th>
+          <th>Șters La</th>
+          <th class="text-center">Acțiuni</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+      <tr>
+        <td class="ps-4">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark text-muted fs-5"></i>
+            <span class="fw-semibold small">{{ item.name }}</span>
+          </div>
+        </td>
+        <td class="small text-muted">
+          <i class="bi bi-folder me-1"></i>{{ item.space_name or '—' }}
+        </td>
+        <td class="small text-muted">{{ item.deleter_name or '—' }}</td>
+        <td class="small text-muted">{{ item.deleted_at[:16] }}</td>
+        <td class="text-center">
+          <div class="d-flex gap-2 justify-content-center">
+            <form method="POST" action="{{ url_for('ecm_restore', trash_id=item.id) }}">
+              <button type="submit" class="btn btn-sm btn-success rounded-pill">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Restaurează
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('ecm_permanent_delete', trash_id=item.id) }}"
+                  onsubmit="return confirm('Ștergi DEFINITIV? Acțiunea nu poate fi anulată!')">
+              <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">
+                <i class="bi bi-x-circle me-1"></i>Șterge Definitiv
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-trash text-muted" style="font-size:3rem;opacity:.2"></i>
+    <h5 class="mt-3 text-muted">Coșul de gunoi este gol</h5>
+    <p class="text-muted small">Documentele șterse apar aici înainte de ștergerea definitivă.</p>
+    <a href="{{ url_for('ecm_home') }}" class="btn btn-primary mt-2 btn-sm rounded-pill">
+      <i class="bi bi-archive me-1"></i>Mergi la Repository
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
