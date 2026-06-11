@@ -4,16 +4,22 @@ Aplicație completă de tip BPM (Business Process Management) construită cu **P
 
 ---
 
-## 🚀 Pornire Rapidă
+## 🚀 Pornire Rapidă (Linux / WSL)
 
 ```bash
-# 1. Instalare dependențe (Flask este necesară, SQLite e inclus în Python)
-pip install flask
+# 1. Navigare în folderul proiectului
+cd /home/daniel/projects/BPM
 
-# 2. Pornire aplicație
+# 2. Activare mediu virtual (existent)
+source .venv/bin/activate
+
+# 3. Instalare dependențe
+pip install -r requirements.txt
+
+# 4. Pornire aplicație
 python app.py
 
-# 3. Deschide în browser
+# 5. Deschide în browser
 http://localhost:5000
 ```
 
